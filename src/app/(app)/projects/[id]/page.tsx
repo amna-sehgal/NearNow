@@ -10,7 +10,7 @@ import { ArrowLeft, Globe, Users, CheckSquare, Square, Send, ChevronRight, UserC
 function GithubIcon({ size = 12 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
     </svg>
   );
 }
@@ -156,7 +156,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       const newMember = {
         handle: app.profiles?.handle,
         name: app.profiles?.name,
-        avatar: app.profiles?.avatar || app.profiles?.name?.slice(0,2).toUpperCase() || 'NN',
+        avatar: app.profiles?.avatar || app.profiles?.name?.slice(0, 2).toUpperCase() || 'NN',
         role: app.role,
       };
       await supabase
@@ -347,15 +347,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                       <span className="font-mono text-xs px-3 py-1.5 rounded-lg flex-shrink-0 flex items-center gap-1.5"
                         style={{
                           background: applicationStatus === 'accepted' ? 'rgba(200,241,53,0.12)' :
-                                      applicationStatus === 'declined' ? 'rgba(255,80,80,0.08)' : 'rgba(200,241,53,0.08)',
+                            applicationStatus === 'declined' ? 'rgba(255,80,80,0.08)' : 'rgba(200,241,53,0.08)',
                           color: applicationStatus === 'accepted' ? '#C8F135' :
-                                 applicationStatus === 'declined' ? '#ff6b6b' : '#9BB82A',
+                            applicationStatus === 'declined' ? '#ff6b6b' : '#9BB82A',
                           border: `1px solid ${applicationStatus === 'accepted' ? 'rgba(200,241,53,0.2)' :
-                                               applicationStatus === 'declined' ? 'rgba(255,80,80,0.2)' : 'rgba(155,184,42,0.2)'}`,
+                            applicationStatus === 'declined' ? 'rgba(255,80,80,0.2)' : 'rgba(155,184,42,0.2)'}`,
                         }}>
                         {applicationStatus === 'accepted' ? '✓ Accepted!' :
-                         applicationStatus === 'declined' ? '✕ Not accepted' :
-                         <><Clock size={11} /> Pending review</>}
+                          applicationStatus === 'declined' ? '✕ Not accepted' :
+                            <><Clock size={11} /> Pending review</>}
                       </span>
                     ) : (
                       <button onClick={() => setShowApplyFor(role.role)}
@@ -430,7 +430,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                     <div key={app.id} className="rounded-xl border p-4"
                       style={{ background: '#141416', borderColor: 'rgba(200,241,53,0.15)' }}>
                       <div className="flex items-start gap-3 mb-3">
-                        <Avatar initials={prof?.avatar || prof?.name?.slice(0,2).toUpperCase() || 'NN'} size="sm" />
+                        <Avatar initials={prof?.avatar || prof?.name?.slice(0, 2).toUpperCase() || 'NN'} size="sm" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap mb-0.5">
                             <Link href={`/profile/${prof?.handle}`}
@@ -453,7 +453,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                           {/* Applicant skills */}
                           {prof?.skills?.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mb-2">
-                              {prof.skills.slice(0,4).map((s: string) => <Tag key={s} label={s} />)}
+                              {prof.skills.slice(0, 4).map((s: string) => <Tag key={s} label={s} />)}
                             </div>
                           )}
                           {/* Message */}
@@ -503,7 +503,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                       return (
                         <div key={app.id} className="flex items-center gap-3 p-3 rounded-xl border mb-2"
                           style={{ background: '#141416', borderColor: '#2A2A30' }}>
-                          <Avatar initials={prof?.avatar || prof?.name?.slice(0,2).toUpperCase() || 'NN'} size="sm" />
+                          <Avatar initials={prof?.avatar || prof?.name?.slice(0, 2).toUpperCase() || 'NN'} size="sm" />
                           <div className="flex-1 min-w-0">
                             <span className="font-display font-medium text-xs" style={{ color: '#7A7A8C' }}>{prof?.name}</span>
                             <span className="ml-2 font-mono text-[10px]" style={{ color: '#3A3A46' }}>{app.role}</span>
@@ -535,7 +535,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   className="card-hover flex items-center gap-3 p-3 rounded-xl border"
                   style={{ background: '#141416', borderColor: '#2A2A30' }}
                 >
-                  <Avatar initials={m.avatar || m.name?.slice(0,2) || 'NN'} size="sm" />
+                  <Avatar initials={m.avatar || m.name?.slice(0, 2) || 'NN'} size="sm" />
                   <div className="flex-1">
                     <span className="font-display font-medium text-sm" style={{ color: '#E8E8F0' }}>{m.name}</span>
                     <span className="ml-2 font-body text-xs" style={{ color: '#7A7A8C' }}>{m.role}</span>
@@ -548,6 +548,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         )}
 
         {/* ── TASKS ── */}
+        {/* ── TASKS ── */}
         {tasks.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -558,25 +559,56 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             </div>
             <div className="mb-4">
               <div className="h-1.5 rounded-full overflow-hidden" style={{ background: '#1C1C20' }}>
-                <div className="h-full rounded-full"
+                <div className="h-full rounded-full transition-all duration-500"
                   style={{ width: `${progress}%`, background: 'linear-gradient(to right, #9BB82A, #C8F135)' }} />
               </div>
             </div>
             <div className="flex flex-col gap-2">
               {tasks.map((task: any, i: number) => (
-                <div key={i} className="flex items-center gap-3 p-3 rounded-xl border"
-                  style={{ background: '#141416', borderColor: '#2A2A30' }}>
-                  {task.done
-                    ? <CheckSquare size={15} style={{ color: '#C8F135', flexShrink: 0 }} />
-                    : <Square size={15} style={{ color: '#3A3A46', flexShrink: 0 }} />
-                  }
-                  <span className="font-body text-sm"
-                    style={{ color: task.done ? '#7A7A8C' : '#E8E8F0', textDecoration: task.done ? 'line-through' : 'none' }}>
+                <div key={i}
+                  className="flex items-center gap-3 p-3 rounded-xl border transition-all"
+                  style={{ background: '#141416', borderColor: '#2A2A30' }}
+                >
+                  <button
+                    onClick={async () => {
+                      if (!isOwner) return;
+                      const newTasks = tasks.map((t: any, ti: number) =>
+                        ti === i ? { ...t, done: !t.done } : t
+                      );
+                      const supabase = createClient();
+                      await supabase
+                        .from('projects')
+                        .update({ tasks: newTasks })
+                        .eq('id', id);
+                      setProject((prev: any) => ({ ...prev, tasks: newTasks }));
+                    }}
+                    disabled={!isOwner}
+                    className="flex-shrink-0 transition-all"
+                    style={{ cursor: isOwner ? 'pointer' : 'default' }}
+                  >
+                    {task.done
+                      ? <CheckSquare size={15} style={{ color: '#C8F135' }} />
+                      : <Square size={15} style={{ color: isOwner ? '#7A7A8C' : '#3A3A46' }} />
+                    }
+                  </button>
+                  <span className="font-body text-sm flex-1"
+                    style={{
+                      color: task.done ? '#7A7A8C' : '#E8E8F0',
+                      textDecoration: task.done ? 'line-through' : 'none',
+                    }}>
                     {task.label}
                   </span>
+                  {isOwner && task.done && (
+                    <span className="font-mono text-[10px]" style={{ color: '#C8F135' }}>✓</span>
+                  )}
                 </div>
               ))}
             </div>
+            {isOwner && (
+              <p className="font-mono text-[10px] mt-3" style={{ color: '#3A3A46' }}>
+                Click tasks to mark them complete
+              </p>
+            )}
           </div>
         )}
       </main>
