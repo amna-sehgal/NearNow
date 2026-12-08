@@ -3,15 +3,15 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import ActivityCard from '@/components/ui/ActivityCard';
-import { Plus, Search, Zap, Trophy, Code2, Rocket, GitMerge } from 'lucide-react';
+import { Plus, Search, Zap, Code2, Rocket, Flag } from 'lucide-react';
 
 const FILTERS = [
-  { key: 'all',              label: 'All'      },
-  { key: 'earned_xp',       label: 'Missions', icon: Zap      },
-  { key: 'won_hackathon',   label: 'Wins',     icon: Trophy   },
-  { key: 'started_project', label: 'Projects', icon: Code2    },
-  { key: 'deployed',        label: 'Deployed', icon: Rocket   },
-  { key: 'contributed_oss', label: 'OSS',      icon: GitMerge },
+  { key: 'all',             label: 'All'          },
+  { key: 'looking_for',     label: 'Needs help',   icon: Search },
+  { key: 'started_project', label: 'New projects', icon: Code2  },
+  { key: 'milestone',       label: 'Milestones',   icon: Flag   },
+  { key: 'deployed',        label: 'Shipped',      icon: Rocket },
+  { key: 'earned_xp',       label: 'Missions',     icon: Zap    },
 ];
 
 export default function FeedPage() {
@@ -37,8 +37,6 @@ export default function FeedPage() {
     };
 
     fetchActivities();
-
-    return () => {};
   }, [activeFilter]);
 
   const filtered = activities.filter(a => {
@@ -51,7 +49,6 @@ export default function FeedPage() {
     );
   });
 
-  // Map DB row → ActivityCard shape
   const toCard = (a: any) => ({
     id: a.id,
     type: a.type,
@@ -67,6 +64,7 @@ export default function FeedPage() {
     xp: a.xp,
     timestamp: new Date(a.created_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }),
     isFresh: Date.now() - new Date(a.created_at).getTime() < 1000 * 60 * 30,
+    projectId: a.project_id || undefined,
   });
 
   return (
@@ -113,13 +111,13 @@ export default function FeedPage() {
         <div className="flex items-center gap-2 mb-5">
           <span className="pulse-dot w-1.5 h-1.5 rounded-full" style={{ background: '#C8F135', display: 'inline-block' }} />
           <span className="font-mono text-xs" style={{ color: '#7A7A8C' }}>
-            {loading ? 'Loading...' : `${filtered.length} activities · live`}
+            {loading ? 'Loading...' : `${filtered.length} ${filtered.length === 1 ? 'update' : 'updates'} from builders`}
           </span>
         </div>
 
         {loading ? (
           <div className="flex flex-col gap-3">
-            {[1,2,3].map(i => (
+            {[1, 2, 3].map(i => (
               <div key={i} className="h-24 rounded-xl border animate-pulse" style={{ background: '#141416', borderColor: '#2A2A30' }} />
             ))}
           </div>
@@ -129,7 +127,7 @@ export default function FeedPage() {
               {activities.length === 0 ? 'No activity yet.' : 'Nothing matches.'}
             </p>
             <p className="font-body text-sm mt-1" style={{ color: '#3A3A46' }}>
-              {activities.length === 0 ? 'Be the first to post something.' : 'Try a different filter.'}
+              {activities.length === 0 ? 'Start a project or post what you need help with.' : 'Try a different filter.'}
             </p>
           </div>
         ) : (

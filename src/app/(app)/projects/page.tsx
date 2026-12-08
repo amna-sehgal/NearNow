@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/lib/supabase/hooks';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
-import { Plus, Search, SlidersHorizontal, Users, ChevronRight } from 'lucide-react';
+import { STAGE_LABEL, COMMIT_LABEL } from '@/lib/project-meta';
+import { Plus, Search, SlidersHorizontal, ChevronRight } from 'lucide-react';
 
 const CATEGORIES = ['All', 'EdTech', 'HealthTech', 'ClimaTech', 'Campus Life', 'FinTech', 'AI / ML', 'Open Source'];
 const ALL_STACKS = ['React', 'Next.js', 'Node.js', 'Python', 'TypeScript', 'MongoDB', 'PostgreSQL', 'React Native', 'Flutter', 'Docker', 'AWS', 'Figma', 'TensorFlow', 'FastAPI'];
@@ -17,6 +18,7 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
   const doneCount = tasks.filter((t: any) => t.done).length;
   const progress = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
   const members = project.members || [];
+  const stage = project.stage || 'building';
 
   return (
     <Link href={`/projects/${project.id}`}
@@ -28,12 +30,18 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="font-display font-semibold text-sm" style={{ color: '#E8E8F0' }}>{project.name}</span>
             <span className="font-mono text-[10px] px-2 py-0.5 rounded-full"
-              style={{ background: project.status === 'building' ? 'rgba(200,241,53,0.1)' : 'rgba(155,184,42,0.1)', color: project.status === 'building' ? '#C8F135' : '#9BB82A', border: `1px solid ${project.status === 'building' ? 'rgba(200,241,53,0.2)' : 'rgba(155,184,42,0.2)'}` }}>
-              {project.status}
+              style={{ background: 'rgba(200,241,53,0.1)', color: '#C8F135', border: '1px solid rgba(200,241,53,0.2)' }}>
+              {STAGE_LABEL[stage] || stage}
             </span>
             {isOwner && <span className="font-mono text-[10px] px-2 py-0.5 rounded-full" style={{ background: '#1C1C20', color: '#7A7A8C', border: '1px solid #2A2A30' }}>yours</span>}
           </div>
           <p className="font-body text-xs" style={{ color: '#7A7A8C' }}>{project.tagline}</p>
+          <div className="mt-2">
+            <span className="font-mono text-[10px] px-2 py-0.5 rounded-full"
+              style={{ background: '#1C1C20', color: '#7A7A8C', border: '1px solid #2A2A30' }}>
+              {COMMIT_LABEL[project.commitment || 'ongoing']}
+            </span>
+          </div>
         </div>
         <ChevronRight size={14} style={{ color: '#3A3A46' }} className="flex-shrink-0 group-hover:translate-x-0.5 transition-transform mt-1" />
       </div>
@@ -46,8 +54,8 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
       {tasks.length > 0 && (
         <div className="mb-4">
           <div className="flex justify-between mb-1">
-            <span className="font-mono text-[10px]" style={{ color: '#7A7A8C' }}>Progress</span>
-            <span className="font-mono text-[10px]" style={{ color: '#C8F135' }}>{progress}%</span>
+            <span className="font-mono text-[10px]" style={{ color: '#7A7A8C' }}>Milestones</span>
+            <span className="font-mono text-[10px]" style={{ color: '#C8F135' }}>{doneCount}/{tasks.length}</span>
           </div>
           <div className="h-1 rounded-full overflow-hidden" style={{ background: '#1C1C20' }}>
             <div className="h-full rounded-full" style={{ width: `${progress}%`, background: 'linear-gradient(to right, #9BB82A, #C8F135)' }} />
@@ -55,20 +63,27 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
         </div>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center">
           {members.slice(0, 3).map((m: any, i: number) => (
             <div key={m.handle || i} style={{ marginLeft: i > 0 ? '-6px' : 0, zIndex: 3 - i }}>
-              <Avatar initials={m.avatar || m.name?.slice(0,2) || 'NN'} size="sm" />
+              <Avatar initials={m.avatar || m.name?.slice(0, 2) || 'NN'} size="sm" />
             </div>
           ))}
           {members.length > 3 && <span className="ml-2 font-mono text-[10px]" style={{ color: '#7A7A8C' }}>+{members.length - 3}</span>}
         </div>
         {openRoles.length > 0 && (
-          <span className="flex items-center gap-1 font-mono text-[10px] px-2 py-1 rounded-full"
-            style={{ background: 'rgba(200,241,53,0.08)', border: '1px solid rgba(200,241,53,0.15)', color: '#C8F135' }}>
-            <Users size={9} />{openRoles.length} open role{openRoles.length > 1 ? 's' : ''}
-          </span>
+          <div className="flex flex-wrap gap-1 justify-end">
+            {openRoles.slice(0, 2).map((r: any) => (
+              <span key={r.role} className="font-mono text-[10px] px-2 py-1 rounded-full"
+                style={{ background: 'rgba(200,241,53,0.08)', border: '1px solid rgba(200,241,53,0.15)', color: '#C8F135' }}>
+                Needs {r.role}
+              </span>
+            ))}
+            {openRoles.length > 2 && (
+              <span className="font-mono text-[10px] px-2 py-1" style={{ color: '#7A7A8C' }}>+{openRoles.length - 2}</span>
+            )}
+          </div>
         )}
       </div>
     </Link>
@@ -86,7 +101,7 @@ export default function ProjectsPage() {
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    const fetch = async () => {
+    const load = async () => {
       const supabase = createClient();
       const { data } = await supabase
         .from('projects')
@@ -95,7 +110,7 @@ export default function ProjectsPage() {
       setProjects(data || []);
       setLoading(false);
     };
-    fetch();
+    load();
   }, []);
 
   const myProjects = projects.filter(p => p.owner_id === profile?.id);
@@ -135,8 +150,6 @@ export default function ProjectsPage() {
           <Link href="/projects/create"
             className="flex items-center gap-1.5 h-9 px-3 rounded-lg font-display font-medium text-sm flex-shrink-0 transition-all"
             style={{ background: '#C8F135', color: '#0D0D0F' }}
-            onMouseEnter={e => { e.currentTarget.style.background = '#d4f547'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = '#C8F135'; }}
           ><Plus size={14} /><span className="hidden sm:inline">New Project</span></Link>
         </div>
 
@@ -177,11 +190,10 @@ export default function ProjectsPage() {
       <main className="max-w-4xl mx-auto px-4 md:px-8 py-6">
         {loading ? (
           <div className="grid md:grid-cols-2 gap-4">
-            {[1,2,3,4].map(i => <div key={i} className="h-48 rounded-xl border animate-pulse" style={{ background: '#141416', borderColor: '#2A2A30' }} />)}
+            {[1, 2, 3, 4].map(i => <div key={i} className="h-48 rounded-xl border animate-pulse" style={{ background: '#141416', borderColor: '#2A2A30' }} />)}
           </div>
         ) : (
           <>
-            {/* My projects — only when not filtering */}
             {!isFiltering && myProjects.length > 0 && (
               <div className="mb-8">
                 <div className="flex items-center gap-2 mb-4">
@@ -194,8 +206,7 @@ export default function ProjectsPage() {
               </div>
             )}
 
-            {/* All / filtered projects */}
-            {!isFiltering && <span className="font-mono text-xs mb-4 block" style={{ color: '#7A7A8C' }}>ALL PROJECTS</span>}
+            {!isFiltering && <span className="font-mono text-xs mb-4 block" style={{ color: '#7A7A8C' }}>TEAMS LOOKING FOR BUILDERS</span>}
 
             {(isFiltering ? filteredAll : filteredOther).length === 0 ? (
               <div className="text-center py-20">

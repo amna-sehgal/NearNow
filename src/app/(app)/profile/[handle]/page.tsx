@@ -7,12 +7,12 @@ import { fetchUserBadges, fetchXpHistory, BadgeItem, XpLogItem } from '@/lib/act
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import ActivityCard from '@/components/ui/ActivityCard';
-import { Globe, MapPin, GraduationCap, Edit3, Star, ExternalLink, Award, History, X, Zap } from 'lucide-react';
+import { Globe, MapPin, GraduationCap, Edit3, ExternalLink, Award, History, X, Zap, BadgeCheck } from 'lucide-react';
 
 function GithubIcon({ size = 12 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
     </svg>
   );
 }
@@ -20,7 +20,7 @@ function GithubIcon({ size = 12 }: { size?: number }) {
 function LinkedinIcon({ size = 12 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
     </svg>
   );
 }
@@ -34,26 +34,41 @@ function StatPill({ value, label }: { value: number; label: string }) {
   );
 }
 
+const INTENT_TEXT: Record<string, string> = {
+  build: 'wants to build',
+  learn: 'wants to learn',
+  debug: 'wants to debug',
+  research: 'wants to research',
+  hackathon: 'needs a hackathon teammate',
+};
+
+type ConnStatus = 'none' | 'pending_sent' | 'pending_received' | 'connected';
+
+function safeUrl(u: string) {
+  const t = u.trim();
+  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+}
+
 export default function ProfilePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = use(params);
   const { profile: myProfile, user } = useProfile();
-  const [connStatus, setConnStatus] = useState<'none' | 'pending_sent' | 'pending_received' | 'connected'>('none');
-  const [connecting, setConnecting] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [profile, setProfile] = useState<any>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [projects, setProjects] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [activities, setActivities] = useState<any[]>([]);
+  const [contribs, setContribs] = useState<any[]>([]);
+  const [collabCount, setCollabCount] = useState(0);
+  const [liveNow, setLiveNow] = useState<any>(null);
   const [badges, setBadges] = useState<BadgeItem[]>([]);
   const [xpLogs, setXpLogs] = useState<XpLogItem[]>([]);
   const [showXpModal, setShowXpModal] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
+  const [connStatus, setConnStatus] = useState<ConnStatus>('none');
+  const [connecting, setConnecting] = useState(false);
 
   const isMe = myProfile?.handle === handle;
 
   useEffect(() => {
-    const fetch = async () => {
+    const load = async () => {
       const supabase = createClient();
 
       const { data: profileData } = await supabase
@@ -64,6 +79,14 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
 
       if (!profileData) { setLoading(false); return; }
       setProfile(profileData);
+
+      const { data: av } = await supabase
+        .from('availability')
+        .select('intent, expires_at')
+        .eq('user_id', profileData.id)
+        .gt('expires_at', new Date().toISOString())
+        .maybeSingle();
+      setLiveNow(av);
 
       const [bData, xData] = await Promise.all([
         fetchUserBadges(handle),
@@ -85,7 +108,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
         .order('created_at', { ascending: false });
 
       const allProjects = [...(ownedProjects || []), ...(projectData || [])];
-      const unique = allProjects.filter((p, i, a) => a.findIndex(x => x.id === p.id) === i);
+      const unique = allProjects.filter((p: any, i: number, a: any[]) => a.findIndex((x: any) => x.id === p.id) === i);
       setProjects(unique);
 
       const { data: activityData } = await supabase
@@ -94,14 +117,24 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
         .eq('user_id', profileData.id)
         .order('created_at', { ascending: false })
         .limit(10);
-
       setActivities(activityData || []);
+
+      const { data: cs } = await supabase
+        .from('project_contributions')
+        .select('id, title, link, status, created_at, project_id, projects:project_id(name)')
+        .eq('user_id', profileData.id)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      setContribs(cs || []);
+
+      const { data: collabs } = await supabase.rpc('completed_collab_count', { profile_id_input: profileData.id });
+      setCollabCount(typeof collabs === 'number' ? collabs : 0);
+
       setLoading(false);
     };
-    fetch();
+    load();
   }, [handle]);
 
-  // Check connection status separately so it updates when user changes
   useEffect(() => {
     const checkConn = async () => {
       if (!user || isMe || !profile) return;
@@ -109,9 +142,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
       const { data } = await supabase
         .from('connections')
         .select('sender_id, receiver_id, status')
-        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
-        .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
-        .limit(10);
+        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
 
       const conn = (data || []).find((c: any) =>
         (c.sender_id === user.id && c.receiver_id === profile.id) ||
@@ -167,15 +198,20 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
   );
 
   const xpPercent = Math.min(((profile?.xp || 0) / (profile?.xp_to_next || 100)) * 100, 100);
+  const confirmedContribs = contribs.filter((c: any) => c.status === 'confirmed').length;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const toCard = (a: any) => ({
     id: a.id, type: a.type,
     user: { name: profile.name, handle: profile.handle, avatar: profile.avatar || 'NN', college: profile.college || '' },
     content: a.content, meta: a.meta, tags: a.tags || [], xp: a.xp,
     timestamp: new Date(a.created_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }),
     isFresh: false,
+    projectId: a.project_id || undefined,
   });
+
+  const linkBtn = {
+    borderColor: '#2A2A30', color: '#7A7A8C', background: '#1C1C20',
+  };
 
   return (
     <div className="min-h-screen" style={{ background: '#0D0D0F' }}>
@@ -196,7 +232,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
 
       <main className="max-w-3xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-6">
 
-        {/* Identity card */}
+        {/* Identity */}
         <div className="rounded-2xl border p-6" style={{ background: '#141416', borderColor: '#2A2A30' }}>
           <div className="flex items-start gap-4 mb-5">
             <Avatar initials={profile.avatar || profile.name?.slice(0, 2).toUpperCase() || 'NN'} size="lg" glow />
@@ -208,29 +244,25 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
                 {profile.location && <><span style={{ color: '#2A2A30' }}>·</span><span className="flex items-center gap-1 font-body text-xs" style={{ color: '#7A7A8C' }}><MapPin size={11} />{profile.location}</span></>}
               </div>
               {profile.year && <p className="font-body text-xs mt-1" style={{ color: '#7A7A8C' }}>{profile.year}</p>}
-            </div>
-            <div className="flex-shrink-0 text-center">
-              <div className="w-16 h-16 rounded-2xl flex flex-col items-center justify-center border"
-                style={{ background: 'rgba(200,241,53,0.06)', borderColor: 'rgba(200,241,53,0.2)' }}>
-                <Star size={14} style={{ color: '#C8F135' }} />
-                <span className="font-display font-bold text-lg leading-tight" style={{ color: '#C8F135' }}>{profile.reputation}</span>
-              </div>
-              <span className="font-mono text-[9px] mt-1 block" style={{ color: '#7A7A8C' }}>REP</span>
+              {liveNow && (
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded-full mt-2"
+                  style={{ background: 'rgba(200,241,53,0.1)', color: '#C8F135', border: '1px solid rgba(200,241,53,0.25)' }}>
+                  <span className="pulse-dot w-1.5 h-1.5 rounded-full" style={{ background: '#C8F135', display: 'inline-block' }} />
+                  Live now · {INTENT_TEXT[liveNow.intent] || liveNow.intent}
+                </span>
+              )}
             </div>
           </div>
 
           {profile.bio && <p className="font-body text-sm leading-relaxed mb-5" style={{ color: '#E8E8F0' }}>{profile.bio}</p>}
 
-          {/* XP bar with History trigger */}
           <div className="mb-5">
             <div className="flex justify-between items-center mb-1.5">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs" style={{ color: '#7A7A8C' }}>XP Progress</span>
-                <button
-                  onClick={() => setShowXpModal(true)}
+                <button onClick={() => setShowXpModal(true)}
                   className="flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 rounded-full border transition-all"
-                  style={{ background: '#1C1C20', borderColor: '#2A2A30', color: '#C8F135' }}
-                >
+                  style={{ background: '#1C1C20', borderColor: '#2A2A30', color: '#C8F135' }}>
                   <History size={10} /> XP History
                 </button>
               </div>
@@ -241,78 +273,90 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-4 gap-2 mb-5">
+          <div className="grid grid-cols-3 gap-2 mb-5">
             <StatPill value={projects.length} label="Projects" />
-            <StatPill value={profile.reputation} label="Rep" />
-            <StatPill value={profile.xp} label="XP" />
-            <StatPill value={activities.length} label="Posts" />
+            <StatPill value={collabCount} label="Collabs" />
+            <StatPill value={confirmedContribs} label="Confirmed work" />
           </div>
 
-          {/* Links */}
-          <div className="flex gap-3 flex-wrap">
+          <div className="flex gap-3 flex-wrap items-center">
             {profile.github && (
-              <a href={`https://${profile.github}`} target="_blank" rel="noreferrer"
-                className="flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-lg border transition-all"
-                style={{ borderColor: '#2A2A30', color: '#7A7A8C', background: '#1C1C20' }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = '#C8F135'; e.currentTarget.style.color = '#C8F135'; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = '#2A2A30'; e.currentTarget.style.color = '#7A7A8C'; }}
-              ><GithubIcon /> GitHub</a>
+              <a href={safeUrl(profile.github)} target="_blank" rel="noreferrer"
+                className="flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-lg border transition-all" style={linkBtn}>
+                <GithubIcon /> GitHub</a>
             )}
             {profile.linkedin && (
-              <a href={`https://${profile.linkedin}`} target="_blank" rel="noreferrer"
-                className="flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-lg border transition-all"
-                style={{ borderColor: '#2A2A30', color: '#7A7A8C', background: '#1C1C20' }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = '#C8F135'; e.currentTarget.style.color = '#C8F135'; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = '#2A2A30'; e.currentTarget.style.color = '#7A7A8C'; }}
-              ><LinkedinIcon /> LinkedIn</a>
+              <a href={safeUrl(profile.linkedin)} target="_blank" rel="noreferrer"
+                className="flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-lg border transition-all" style={linkBtn}>
+                <LinkedinIcon /> LinkedIn</a>
             )}
             {profile.portfolio && (
-              <a href={`https://${profile.portfolio}`} target="_blank" rel="noreferrer"
-                className="flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-lg border transition-all"
-                style={{ borderColor: '#2A2A30', color: '#7A7A8C', background: '#1C1C20' }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = '#C8F135'; e.currentTarget.style.color = '#C8F135'; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = '#2A2A30'; e.currentTarget.style.color = '#7A7A8C'; }}
-              ><Globe size={12} /> Portfolio</a>
+              <a href={safeUrl(profile.portfolio)} target="_blank" rel="noreferrer"
+                className="flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-lg border transition-all" style={linkBtn}>
+                <Globe size={12} /> Portfolio</a>
             )}
+
             {!isMe && (
-              <>
+              <span className="ml-auto flex items-center gap-2">
+                {liveNow && (
+                  <Link href="/live" className="font-display font-medium text-xs px-4 py-1.5 rounded-lg"
+                    style={{ background: '#C8F135', color: '#0D0D0F' }}>Invite on Live</Link>
+                )}
                 {connStatus === 'connected' && (
-                  <span className="ml-auto flex items-center gap-1.5 font-mono text-xs px-4 py-1.5 rounded-lg"
+                  <span className="font-mono text-xs px-4 py-1.5 rounded-lg"
                     style={{ background: 'rgba(200,241,53,0.08)', color: '#C8F135', border: '1px solid rgba(200,241,53,0.2)' }}>
                     ✓ Connected
                   </span>
                 )}
                 {connStatus === 'pending_sent' && (
-                  <span className="ml-auto flex items-center gap-1.5 font-mono text-xs px-4 py-1.5 rounded-lg"
+                  <span className="font-mono text-xs px-4 py-1.5 rounded-lg"
                     style={{ background: '#1C1C20', color: '#7A7A8C', border: '1px solid #2A2A30' }}>
                     Requested
                   </span>
                 )}
                 {connStatus === 'pending_received' && (
-                  <span className="ml-auto flex items-center gap-1.5 font-mono text-xs px-4 py-1.5 rounded-lg"
+                  <span className="font-mono text-xs px-4 py-1.5 rounded-lg"
                     style={{ background: 'rgba(200,241,53,0.06)', color: '#9BB82A', border: '1px solid rgba(200,241,53,0.15)' }}>
                     Wants to connect
                   </span>
                 )}
                 {connStatus === 'none' && (
-                  <button
-                    onClick={handleConnect}
-                    disabled={connecting}
-                    className="ml-auto flex items-center gap-1.5 font-display font-medium text-xs px-4 py-1.5 rounded-lg transition-all"
-                    style={{ background: connecting ? '#9BB82A' : '#C8F135', color: '#0D0D0F' }}
-                    onMouseEnter={e => { if (!connecting) e.currentTarget.style.background = '#d4f547'; }}
-                    onMouseLeave={e => { if (!connecting) e.currentTarget.style.background = '#C8F135'; }}
-                  >
-                    {connecting ? 'Sending...' : 'Connect'}
+                  <button onClick={handleConnect} disabled={connecting}
+                    className="font-display font-medium text-xs px-4 py-1.5 rounded-lg transition-all"
+                    style={{ background: liveNow ? '#1C1C20' : (connecting ? '#9BB82A' : '#C8F135'), color: liveNow ? '#7A7A8C' : '#0D0D0F', border: liveNow ? '1px solid #2A2A30' : 'none' }}>
+                    {connecting ? 'Sending...' : 'Follow up later'}
                   </button>
                 )}
-              </>
+              </span>
             )}
           </div>
         </div>
 
-        {/* Dynamic Reputation Badges Section */}
+        {/* What I bring */}
+        {(profile.contribution || profile.building_goal || profile.collab_pref) && (
+          <div className="rounded-2xl border p-5 flex flex-col gap-4" style={{ background: '#141416', borderColor: 'rgba(200,241,53,0.15)' }}>
+            {profile.contribution && (
+              <div>
+                <h2 className="font-mono text-[10px] mb-1" style={{ color: '#C8F135' }}>WHAT I CAN CONTRIBUTE</h2>
+                <p className="font-body text-sm" style={{ color: '#E8E8F0' }}>{profile.contribution}</p>
+              </div>
+            )}
+            {profile.building_goal && (
+              <div>
+                <h2 className="font-mono text-[10px] mb-1" style={{ color: '#7A7A8C' }}>WANTS TO BUILD</h2>
+                <p className="font-body text-sm" style={{ color: '#E8E8F0' }}>{profile.building_goal}</p>
+              </div>
+            )}
+            {profile.collab_pref && (
+              <div>
+                <h2 className="font-mono text-[10px] mb-1" style={{ color: '#7A7A8C' }}>COLLABORATES BEST</h2>
+                <Tag label={profile.collab_pref} variant="volt" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Badges */}
         <div className="rounded-2xl border p-5" style={{ background: '#141416', borderColor: '#2A2A30' }}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-mono text-xs flex items-center gap-1.5" style={{ color: '#7A7A8C' }}>
@@ -320,14 +364,9 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
             </h2>
             <span className="font-mono text-[10px]" style={{ color: '#C8F135' }}>{badges.length} Unlocked</span>
           </div>
-
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {badges.map(b => (
-              <div
-                key={b.label}
-                className="flex items-center gap-3 p-3 rounded-xl border"
-                style={{ background: '#1C1C20', borderColor: '#2A2A30' }}
-              >
+              <div key={b.label} className="flex items-center gap-3 p-3 rounded-xl border" style={{ background: '#1C1C20', borderColor: '#2A2A30' }}>
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border flex-shrink-0"
                   style={{ background: 'rgba(200,241,53,0.08)', borderColor: 'rgba(200,241,53,0.2)' }}>
                   {b.icon}
@@ -341,7 +380,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
           </div>
         </div>
 
-        {/* Skills + Looking For */}
+        {/* Skills + looking for */}
         {(profile.skills?.length > 0 || profile.looking_for?.length > 0) && (
           <div className="grid md:grid-cols-2 gap-4">
             {profile.skills?.length > 0 && (
@@ -363,22 +402,64 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
           </div>
         )}
 
+        {/* Proof of contribution */}
+        {contribs.length > 0 && (
+          <div>
+            <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>PROOF OF CONTRIBUTION</h2>
+            <div className="flex flex-col gap-2">
+              {contribs.map((c: any) => {
+                const proj: any = Array.isArray(c.projects) ? c.projects[0] : c.projects;
+                const confirmed = c.status === 'confirmed';
+                return (
+                  <div key={c.id} className="rounded-xl border p-3 flex items-start gap-3"
+                    style={{ background: '#141416', borderColor: confirmed ? 'rgba(200,241,53,0.2)' : '#2A2A30' }}>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-display font-medium text-sm" style={{ color: '#E8E8F0' }}>{c.title}</p>
+                        {confirmed ? (
+                          <span className="flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 rounded-full"
+                            style={{ background: 'rgba(200,241,53,0.1)', color: '#C8F135', border: '1px solid rgba(200,241,53,0.2)' }}>
+                            <BadgeCheck size={10} /> Confirmed by team
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded-full"
+                            style={{ background: '#1C1C20', color: '#7A7A8C', border: '1px solid #2A2A30' }}>
+                            Self-reported
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-[10px] mt-0.5" style={{ color: '#7A7A8C' }}>
+                        on <Link href={`/projects/${c.project_id}`} style={{ color: '#C8F135' }}>{proj?.name || 'a project'}</Link>
+                      </p>
+                      {c.link && (
+                        <a href={c.link} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] mt-1" style={{ color: '#9BB82A' }}>
+                          <ExternalLink size={10} /> View proof
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Projects */}
         {projects.length > 0 && (
           <div>
             <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>PROJECTS</h2>
             <div className="flex flex-col gap-3">
-              {projects.map(p => (
+              {projects.map((p: any) => (
                 <Link key={p.id} href={`/projects/${p.id}`}
                   className="card-hover flex items-start gap-4 p-4 rounded-xl border"
-                  style={{ background: '#141416', borderColor: '#2A2A30' }}
-                >
+                  style={{ background: '#141416', borderColor: '#2A2A30' }}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-display font-semibold text-sm" style={{ color: '#E8E8F0' }}>{p.name}</span>
                       <span className="font-mono text-[10px] px-2 py-0.5 rounded-full"
                         style={{ background: 'rgba(200,241,53,0.1)', color: '#C8F135', border: '1px solid rgba(200,241,53,0.15)' }}>
-                        {p.status}
+                        {p.stage || p.status}
                       </span>
                     </div>
                     <p className="font-body text-xs mb-2" style={{ color: '#7A7A8C' }}>{p.tagline}</p>
@@ -398,7 +479,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
           <div>
             <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>RECENT ACTIVITY</h2>
             <div className="flex flex-col gap-3">
-              {activities.map(a => <ActivityCard key={a.id} activity={toCard(a)} />)}
+              {activities.map((a: any) => <ActivityCard key={a.id} activity={toCard(a)} />)}
             </div>
           </div>
         )}
@@ -406,24 +487,21 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
         {activities.length === 0 && projects.length === 0 && (
           <div className="text-center py-12 rounded-2xl border" style={{ borderColor: '#2A2A30', background: '#141416' }}>
             <p className="font-display text-base" style={{ color: '#3A3A46' }}>No activity yet.</p>
-            <p className="font-body text-xs mt-1" style={{ color: '#3A3A46' }}>Complete a mission or join a project to appear in the feed.</p>
+            <p className="font-body text-xs mt-1" style={{ color: '#3A3A46' }}>Join a project or go live to start collaborating.</p>
           </div>
         )}
       </main>
 
-      {/* XP History Modal */}
       {showXpModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)' }}>
           <div className="w-full max-w-md rounded-2xl border p-6 flex flex-col gap-4 relative" style={{ background: '#141416', borderColor: '#2A2A30' }}>
             <button onClick={() => setShowXpModal(false)} className="absolute right-4 top-4" style={{ color: '#7A7A8C' }}>
               <X size={18} />
             </button>
-
             <div className="flex items-center gap-2">
               <Zap size={18} style={{ color: '#C8F135' }} />
               <h3 className="font-display font-bold text-lg" style={{ color: '#E8E8F0' }}>XP History Log</h3>
             </div>
-
             <div className="flex flex-col gap-3 max-h-80 overflow-y-auto pr-1">
               {xpLogs.length === 0 ? (
                 <p className="font-body text-xs text-center py-6" style={{ color: '#7A7A8C' }}>No XP history recorded yet.</p>

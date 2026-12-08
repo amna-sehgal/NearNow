@@ -8,7 +8,7 @@ import { Activity } from '@/lib/data';
 import { fetchActivityById, fetchActivities } from '@/lib/actions/activities';
 import { createClient } from '@/lib/supabase/client';
 import {
-  ArrowLeft, Zap, Trophy, Code2, Rocket, GitMerge,
+  ArrowLeft, Zap, Trophy, Code2, Rocket, GitMerge, Flag,
   Plus, Search, Heart, MessageCircle, Send, Loader2, AlertCircle, Trash2
 } from 'lucide-react';
 
@@ -16,11 +16,12 @@ const typeConfig: Record<string, { icon: React.ElementType; label: string; color
   earned_xp:         { icon: Zap,      label: 'Skill Mission Completed', color: '#C8F135' },
   joined_project:    { icon: Plus,     label: 'Joined Project',          color: '#C8F135' },
   won_hackathon:     { icon: Trophy,   label: 'Hackathon Win',           color: '#C8F135' },
-  deployed:          { icon: Rocket,   label: 'Deployed',                color: '#9BB82A' },
-  looking_for:       { icon: Search,   label: 'Looking for Teammate',    color: '#7A7A8C' },
+  deployed:          { icon: Rocket,   label: 'Shipped',                 color: '#9BB82A' },
+  looking_for:       { icon: Search,   label: 'Needs help',              color: '#C8F135' },
   completed_mission: { icon: Code2,    label: 'Mission Completed',       color: '#C8F135' },
   started_project:   { icon: Plus,     label: 'New Project',             color: '#9BB82A' },
   contributed_oss:   { icon: GitMerge, label: 'Open Source Contribution', color: '#9BB82A' },
+  milestone:         { icon: Flag,     label: 'Milestone',               color: '#C8F135' },
 };
 
 interface Comment {
@@ -38,12 +39,10 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
   const [loading, setLoading] = useState(true);
   const [notFoundState, setNotFoundState] = useState(false);
 
-  // Like state
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
   const [liking, setLiking] = useState(false);
 
-  // Comment state
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentInput, setCommentInput] = useState('');
   const [posting, setPosting] = useState(false);
@@ -60,7 +59,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
       try {
         const supabase = createClient();
 
-        // Get current user
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
           setCurrentUser(user);
@@ -72,12 +70,10 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
           setCurrentProfile(prof);
         }
 
-        // Fetch activity
         const item = await fetchActivityById(id);
         if (!item) { if (isMounted) setNotFoundState(true); return; }
         if (isMounted) setActivity(item);
 
-        // Get activity owner id
         const { data: actRow } = await supabase
           .from('activities')
           .select('user_id')
@@ -85,7 +81,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
           .single();
         if (actRow && isMounted) setActivityOwnerId(actRow.user_id);
 
-        // Load likes
         const { count: lCount } = await supabase
           .from('activity_likes')
           .select('*', { count: 'exact', head: true })
@@ -102,7 +97,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
           if (isMounted) setLiked(!!myLike);
         }
 
-        // Load comments
         const { data: commData } = await supabase
           .from('activity_comments')
           .select('*, profiles(name, handle, avatar)')
@@ -110,7 +104,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
           .order('created_at', { ascending: true });
         if (isMounted) setComments(commData || []);
 
-        // Related
         const all = await fetchActivities();
         const rel = all.filter(a => a.id !== id && (
           a.user.college === item.user.college ||
@@ -125,7 +118,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
     }
     load();
 
-    // Realtime comments
     const supabase = createClient();
     const channel = supabase
       .channel(`comments-${id}`)
@@ -135,13 +127,14 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
         table: 'activity_comments',
         filter: `activity_id=eq.${id}`,
       }, async (payload: { new: any }) => {
-        // Fetch with profile join
         const { data } = await supabase
           .from('activity_comments')
           .select('*, profiles(name, handle, avatar)')
           .eq('id', payload.new.id)
           .single();
-        if (data) setComments(prev => [...prev, data]);
+        if (data) {
+          setComments(prev => prev.some(c => c.id === data.id) ? prev : [...prev, data]);
+        }
       })
       .on('postgres_changes', {
         event: 'DELETE',
@@ -180,7 +173,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
       setLiked(true);
       setLikeCount(prev => prev + 1);
 
-      // Notify owner
       if (activityOwnerId && activityOwnerId !== currentUser.id) {
         await supabase.from('notifications').insert({
           user_id: activityOwnerId,
@@ -207,7 +199,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
     });
 
     if (!error) {
-      // Notify owner
       if (activityOwnerId && activityOwnerId !== currentUser.id) {
         await supabase.from('notifications').insert({
           user_id: activityOwnerId,
@@ -289,9 +280,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
       </header>
 
       <main className="max-w-2xl mx-auto px-4 md:px-6 py-8">
-        {/* Main card */}
         <div className="rounded-2xl border p-6 mb-6" style={{ background: '#141416', borderColor: '#2A2A30' }}>
-          {/* User */}
           <div className="flex items-start gap-4 mb-5">
             <Avatar initials={activity.user.avatar} size="lg" glow />
             <div className="flex-1">
@@ -299,10 +288,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
               <div className="flex items-center gap-2 mt-0.5">
                 <Link href={`/profile/${activity.user.handle}`}
                   className="font-mono text-xs transition-colors"
-                  style={{ color: '#C8F135' }}
-                  onMouseEnter={e => { e.currentTarget.style.color = '#d4f547'; }}
-                  onMouseLeave={e => { e.currentTarget.style.color = '#C8F135'; }}
-                >
+                  style={{ color: '#C8F135' }}>
                   @{activity.user.handle}
                 </Link>
                 <span style={{ color: '#2A2A30' }}>·</span>
@@ -311,7 +297,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
             </div>
           </div>
 
-          {/* Content box */}
           <div className="rounded-xl p-5 mb-5" style={{ background: '#1C1C20', border: '1px solid #2A2A30' }}>
             <div className="flex items-center gap-2 mb-3">
               <Icon size={14} style={{ color: config.color }} />
@@ -333,22 +318,27 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
             )}
           </div>
 
-          {/* Tags */}
           {activity.tags && activity.tags.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-5">
               {activity.tags.map(tag => <Tag key={tag} label={tag} variant="dim" />)}
             </div>
           )}
 
-          {/* Like + comment count */}
+          {/* Main action: go to the project */}
+          {activity.projectId && (
+            <Link href={`/projects/${activity.projectId}`}
+              className="w-full h-10 rounded-xl font-display font-semibold text-sm flex items-center justify-center mb-5"
+              style={{ background: '#C8F135', color: '#0D0D0F' }}>
+              View project &amp; open roles
+            </Link>
+          )}
+
           <div className="flex items-center gap-5 py-4 border-t border-b" style={{ borderColor: '#2A2A30' }}>
             <button
               onClick={handleLike}
               disabled={liking || !currentUser}
               className="flex items-center gap-2 transition-all duration-150"
               style={{ color: liked ? '#C8F135' : '#7A7A8C' }}
-              onMouseEnter={e => { if (!liked) e.currentTarget.style.color = '#E8E8F0'; }}
-              onMouseLeave={e => { if (!liked) e.currentTarget.style.color = '#7A7A8C'; }}
             >
               <Heart size={16} fill={liked ? '#C8F135' : 'none'} style={{ color: liked ? '#C8F135' : 'inherit' }} />
               <span className="font-mono text-xs">{likeCount} {likeCount === 1 ? 'like' : 'likes'}</span>
@@ -360,36 +350,26 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
           </div>
         </div>
 
-        {/* Comments section */}
         <div className="rounded-2xl border p-5 mb-6" style={{ background: '#141416', borderColor: '#2A2A30' }}>
           <h3 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>
             COMMENTS {comments.length > 0 && `· ${comments.length}`}
           </h3>
 
-          {/* Comment list */}
           {comments.length > 0 && (
             <div className="flex flex-col gap-3 mb-4">
               {comments.map(comment => {
                 const isMe = comment.user_id === currentUser?.id;
-                const prof = Array.isArray(comment.profiles)
-                  ? comment.profiles[0]
-                  : comment.profiles;
+                const prof: any = Array.isArray(comment.profiles) ? comment.profiles[0] : comment.profiles;
                 return (
                   <div key={comment.id}
                     className="flex items-start gap-3 p-3 rounded-xl"
                     style={{ background: '#1C1C20', border: '1px solid #2A2A30' }}>
-                    <Avatar
-                      initials={prof?.avatar || prof?.name?.slice(0,2).toUpperCase() || 'NN'}
-                      size="sm"
-                    />
+                    <Avatar initials={prof?.avatar || prof?.name?.slice(0, 2).toUpperCase() || 'NN'} size="sm" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <Link href={`/profile/${prof?.handle}`}
                           className="font-mono text-[11px] transition-colors"
-                          style={{ color: '#C8F135' }}
-                          onMouseEnter={e => { e.currentTarget.style.color = '#d4f547'; }}
-                          onMouseLeave={e => { e.currentTarget.style.color = '#C8F135'; }}
-                        >
+                          style={{ color: '#C8F135' }}>
                           @{prof?.handle}
                         </Link>
                         <span className="font-mono text-[10px]" style={{ color: '#3A3A46' }}>
@@ -421,11 +401,10 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
             </p>
           )}
 
-          {/* Comment input */}
           {currentUser ? (
             <div className="flex items-center gap-3">
               <Avatar
-                initials={currentProfile?.avatar || currentProfile?.name?.slice(0,2).toUpperCase() || 'NN'}
+                initials={currentProfile?.avatar || currentProfile?.name?.slice(0, 2).toUpperCase() || 'NN'}
                 size="sm"
               />
               <div className="flex-1 flex items-center gap-2">
@@ -448,8 +427,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
                     background: commentInput.trim() && !posting ? '#C8F135' : '#1C1C20',
                     color: commentInput.trim() && !posting ? '#0D0D0F' : '#3A3A46',
                   }}
-                  onMouseEnter={e => { if (commentInput.trim() && !posting) e.currentTarget.style.background = '#d4f547'; }}
-                  onMouseLeave={e => { if (commentInput.trim() && !posting) e.currentTarget.style.background = '#C8F135'; }}
                 >
                   {posting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                 </button>
@@ -462,7 +439,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
           )}
         </div>
 
-        {/* Related */}
         {related.length > 0 && (
           <div>
             <h3 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>MORE FROM THIS CAMPUS & STACK</h3>

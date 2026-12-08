@@ -10,6 +10,7 @@ import { useProfile } from '@/lib/supabase/hooks';
 const SUGGESTED_SKILLS = ['React', 'Next.js', 'TypeScript', 'Node.js', 'Python', 'MongoDB', 'PostgreSQL', 'Docker', 'Figma', 'TailwindCSS', 'FastAPI', 'Flutter', 'TensorFlow', 'AWS', 'Redis'];
 const SUGGESTED_ROLES = ['Frontend Developer', 'Backend Developer', 'Full Stack Developer', 'UI/UX Designer', 'ML Engineer', 'DevOps Engineer', 'Mobile Developer', 'Data Scientist', 'Product Manager'];
 const COLLEGES = ['IGDTUW', 'DTU', 'NSUT', 'IIIT Delhi', 'IIT Delhi', 'Jamia', 'IP University', 'Amity', 'BIT Mesra', 'NIT Trichy', 'VIT', 'BITS Pilani'];
+const COLLAB_PREFS = ['Evenings', 'Weekend sprints', 'One-off sessions', 'Long-term team'];
 
 export default function EditProfilePage() {
   const router = useRouter();
@@ -17,16 +18,25 @@ export default function EditProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ name: '', bio: '', college: '', year: '', location: '', github: '', linkedin: '', portfolio: '' });
+  const [form, setForm] = useState({
+    name: '', bio: '', college: '', year: '', location: '',
+    github: '', linkedin: '', portfolio: '',
+    contribution: '', building_goal: '', collab_pref: '',
+  });
   const [skills, setSkills] = useState<string[]>([]);
   const [lookingFor, setLookingFor] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState('');
 
   useEffect(() => {
     if (profile) {
-      setForm({ name: profile.name || '', bio: profile.bio || '', college: profile.college || '', year: profile.year || '', location: profile.location || '', github: profile.github || '', linkedin: profile.linkedin || '', portfolio: profile.portfolio || '' });
-      setSkills(profile.skills || []);
-      setLookingFor(profile.looking_for || []);
+      const p: any = profile;
+      setForm({
+        name: p.name || '', bio: p.bio || '', college: p.college || '', year: p.year || '', location: p.location || '',
+        github: p.github || '', linkedin: p.linkedin || '', portfolio: p.portfolio || '',
+        contribution: p.contribution || '', building_goal: p.building_goal || '', collab_pref: p.collab_pref || '',
+      });
+      setSkills(p.skills || []);
+      setLookingFor(p.looking_for || []);
     }
   }, [profile]);
 
@@ -47,8 +57,8 @@ export default function EditProfilePage() {
 
     if (updateError) { setError(updateError.message); setSaving(false); return; }
     setSaved(true);
-    setTimeout(() => { setSaved(false); router.push(`/profile/${profile?.handle}`); }, 1500);
     setSaving(false);
+    setTimeout(() => { setSaved(false); router.push(`/profile/${profile?.handle}`); }, 1200);
   };
 
   if (loading) return (
@@ -61,18 +71,12 @@ export default function EditProfilePage() {
     <div className="min-h-screen" style={{ background: '#0D0D0F' }}>
       <header className="sticky top-0 z-20 border-b px-4 md:px-8 h-14 flex items-center justify-between"
         style={{ background: 'rgba(13,13,15,0.92)', backdropFilter: 'blur(12px)', borderColor: '#2A2A30' }}>
-        <Link href={`/profile/${profile?.handle}`} className="flex items-center gap-2 font-body text-sm" style={{ color: '#7A7A8C' }}
-          onMouseEnter={e => { e.currentTarget.style.color = '#E8E8F0'; }}
-          onMouseLeave={e => { e.currentTarget.style.color = '#7A7A8C'; }}
-        >
+        <Link href={`/profile/${profile?.handle}`} className="flex items-center gap-2 font-body text-sm" style={{ color: '#7A7A8C' }}>
           <ArrowLeft size={14} /> Profile
         </Link>
         <button onClick={handleSave} disabled={saving}
           className="flex items-center gap-2 h-8 px-4 rounded-lg font-display font-medium text-xs transition-all"
-          style={{ background: saved ? '#1a2a0a' : '#C8F135', color: saved ? '#C8F135' : '#0D0D0F', border: saved ? '1px solid rgba(200,241,53,0.3)' : 'none' }}
-          onMouseEnter={e => { if (!saving && !saved) e.currentTarget.style.background = '#d4f547'; }}
-          onMouseLeave={e => { if (!saving && !saved) e.currentTarget.style.background = '#C8F135'; }}
-        >
+          style={{ background: saved ? '#1a2a0a' : '#C8F135', color: saved ? '#C8F135' : '#0D0D0F', border: saved ? '1px solid rgba(200,241,53,0.3)' : 'none' }}>
           {saved ? <><Check size={12} /> Saved!</> : saving ? 'Saving...' : 'Save changes'}
         </button>
       </header>
@@ -84,20 +88,18 @@ export default function EditProfilePage() {
           </div>
         )}
 
-        {/* Avatar */}
         <div className="flex items-center gap-4">
-          <Avatar initials={profile?.avatar || form.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2) || 'NN'} size="lg" glow />
+          <Avatar initials={profile?.avatar || form.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'NN'} size="lg" glow />
           <div>
             <p className="font-display font-medium text-sm" style={{ color: '#E8E8F0' }}>Profile picture</p>
             <p className="font-body text-xs mt-0.5" style={{ color: '#7A7A8C' }}>Avatar generated from initials. Photo upload coming soon.</p>
           </div>
         </div>
 
-        {/* Basic info */}
         <Section title="BASIC INFO">
-          <Field label="Full name"><Input value={form.name} onChange={v => setForm({...form, name: v})} placeholder="Your name" /></Field>
+          <Field label="Full name"><Input value={form.name} onChange={v => setForm({ ...form, name: v })} placeholder="Your name" /></Field>
           <Field label="Bio">
-            <textarea value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} rows={3} placeholder="Tell builders what you're about..."
+            <textarea value={form.bio} onChange={e => setForm({ ...form, bio: e.target.value })} rows={3} placeholder="Tell builders what you're about..."
               className="w-full px-3 py-2.5 rounded-xl font-body text-sm outline-none resize-none transition-all"
               style={{ background: '#141416', border: '1px solid #2A2A30', color: '#E8E8F0' }}
               onFocus={e => { e.target.style.borderColor = '#C8F135'; e.target.style.boxShadow = '0 0 0 3px rgba(200,241,53,0.06)'; }}
@@ -106,20 +108,40 @@ export default function EditProfilePage() {
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="College">
-              <select value={form.college} onChange={e => setForm({...form, college: e.target.value})}
+              <select value={form.college} onChange={e => setForm({ ...form, college: e.target.value })}
                 className="w-full h-10 px-3 rounded-xl font-body text-sm outline-none transition-all appearance-none"
-                style={{ background: '#141416', border: '1px solid #2A2A30', color: '#E8E8F0' }}
-              >
+                style={{ background: '#141416', border: '1px solid #2A2A30', color: '#E8E8F0' }}>
                 <option value="">Select college</option>
                 {COLLEGES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
-            <Field label="Location"><Input value={form.location} onChange={v => setForm({...form, location: v})} placeholder="City" /></Field>
+            <Field label="Location"><Input value={form.location} onChange={v => setForm({ ...form, location: v })} placeholder="City" /></Field>
           </div>
-          <Field label="Year & Degree"><Input value={form.year} onChange={v => setForm({...form, year: v})} placeholder="2nd Year B.Tech CSE" /></Field>
+          <Field label="Year & Degree"><Input value={form.year} onChange={v => setForm({ ...form, year: v })} placeholder="2nd Year B.Tech CSE" /></Field>
         </Section>
 
-        {/* Skills */}
+        <Section title="WHAT I BRING">
+          <Field label="What can you contribute to a team?">
+            <Input value={form.contribution} onChange={v => setForm({ ...form, contribution: v })}
+              placeholder="e.g. I can build the whole frontend and design it in Figma" />
+          </Field>
+          <Field label="What do you want to build?">
+            <Input value={form.building_goal} onChange={v => setForm({ ...form, building_goal: v })}
+              placeholder="e.g. A study tool for exam prep, or a hackathon project" />
+          </Field>
+          <Field label="How do you like to collaborate?">
+            <div className="flex flex-wrap gap-2">
+              {COLLAB_PREFS.map(p => (
+                <button key={p} onClick={() => setForm({ ...form, collab_pref: form.collab_pref === p ? '' : p })}
+                  className="font-mono text-xs px-3 py-1.5 rounded-full border transition-all"
+                  style={{ background: form.collab_pref === p ? 'rgba(200,241,53,0.1)' : '#141416', borderColor: form.collab_pref === p ? 'rgba(200,241,53,0.35)' : '#2A2A30', color: form.collab_pref === p ? '#C8F135' : '#7A7A8C' }}>
+                  {p}
+                </button>
+              ))}
+            </div>
+          </Field>
+        </Section>
+
         <Section title="SKILLS">
           <div className="flex flex-wrap gap-2 mb-3">
             {skills.map(s => (
@@ -131,7 +153,7 @@ export default function EditProfilePage() {
           </div>
           <input type="text" placeholder="Type a skill and press Enter" value={skillInput}
             onChange={e => setSkillInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSkill(skillInput); }}}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSkill(skillInput); } }}
             className="w-full h-9 px-3 rounded-xl font-mono text-sm outline-none transition-all mb-3"
             style={{ background: '#141416', border: '1px solid #2A2A30', color: '#E8E8F0' }}
             onFocus={e => { e.target.style.borderColor = '#C8F135'; e.target.style.boxShadow = '0 0 0 3px rgba(200,241,53,0.06)'; }}
@@ -149,7 +171,6 @@ export default function EditProfilePage() {
           </div>
         </Section>
 
-        {/* Looking for */}
         <Section title="LOOKING TO COLLABORATE WITH">
           <div className="flex flex-wrap gap-2">
             {SUGGESTED_ROLES.map(r => {
@@ -157,8 +178,7 @@ export default function EditProfilePage() {
               return (
                 <button key={r} onClick={() => toggleRole(r)}
                   className="font-mono text-xs px-3 py-1.5 rounded-full border transition-all"
-                  style={{ background: active ? 'rgba(200,241,53,0.1)' : '#141416', borderColor: active ? 'rgba(200,241,53,0.35)' : '#2A2A30', color: active ? '#C8F135' : '#7A7A8C' }}
-                >
+                  style={{ background: active ? 'rgba(200,241,53,0.1)' : '#141416', borderColor: active ? 'rgba(200,241,53,0.35)' : '#2A2A30', color: active ? '#C8F135' : '#7A7A8C' }}>
                   {active && <Check size={10} className="inline mr-1" />}{r}
                 </button>
               );
@@ -166,19 +186,15 @@ export default function EditProfilePage() {
           </div>
         </Section>
 
-        {/* Links */}
         <Section title="LINKS">
-          <Field label="GitHub"><Input value={form.github} onChange={v => setForm({...form, github: v})} placeholder="github.com/username" /></Field>
-          <Field label="LinkedIn"><Input value={form.linkedin} onChange={v => setForm({...form, linkedin: v})} placeholder="linkedin.com/in/username" /></Field>
-          <Field label="Portfolio"><Input value={form.portfolio} onChange={v => setForm({...form, portfolio: v})} placeholder="yoursite.com" /></Field>
+          <Field label="GitHub"><Input value={form.github} onChange={v => setForm({ ...form, github: v })} placeholder="github.com/username" /></Field>
+          <Field label="LinkedIn"><Input value={form.linkedin} onChange={v => setForm({ ...form, linkedin: v })} placeholder="linkedin.com/in/username" /></Field>
+          <Field label="Portfolio"><Input value={form.portfolio} onChange={v => setForm({ ...form, portfolio: v })} placeholder="yoursite.com" /></Field>
         </Section>
 
         <button onClick={handleSave} disabled={saving}
           className="w-full h-11 rounded-xl font-display font-semibold text-sm transition-all"
-          style={{ background: saving ? '#9BB82A' : '#C8F135', color: '#0D0D0F' }}
-          onMouseEnter={e => { if (!saving) e.currentTarget.style.background = '#d4f547'; }}
-          onMouseLeave={e => { if (!saving) e.currentTarget.style.background = '#C8F135'; }}
-        >
+          style={{ background: saving ? '#9BB82A' : '#C8F135', color: '#0D0D0F' }}>
           {saving ? 'Saving...' : saved ? '✓ Saved!' : 'Save changes'}
         </button>
       </main>

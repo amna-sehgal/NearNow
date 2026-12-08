@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Plus, X, Check } from 'lucide-react';
 import Tag from '@/components/ui/Tag';
 import { useProfile } from '@/lib/supabase/hooks';
-
+import { createClient } from '@/lib/supabase/client';
+import { STAGES, COMMITMENTS } from '@/lib/project-meta';
 import { createProjectAction } from '@/lib/actions/projects';
 
 const STEPS = ['Idea', 'Stack', 'Team', 'Details'];
@@ -21,6 +22,7 @@ export default function CreateProjectPage() {
   const [error, setError] = useState('');
   const [form, setForm] = useState({
     name: '', tagline: '', description: '', category: '',
+    stage: 'idea', commitment: 'ongoing',
     stack: [] as string[], stackInput: '',
     roles: [] as { role: string; skills: string[] }[],
     github: '', live: '',
@@ -59,22 +61,53 @@ export default function CreateProjectPage() {
       return;
     }
 
+    // Save stage + commitment, and link the feed card to this project
+    if (res.projectId) {
+      const supabase = createClient();
+      await supabase.from('projects')
+        .update({ stage: form.stage, commitment: form.commitment })
+        .eq('id', res.projectId);
+
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: latest } = await supabase
+          .from('activities')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('type', 'started_project')
+          .is('project_id', null)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (latest) {
+          await supabase.from('activities')
+            .update({ project_id: res.projectId })
+            .eq('id', latest.id);
+        }
+      }
+    }
+
     router.push('/projects');
   };
+
+  const chip = (active: boolean) => ({
+    background: active ? 'rgba(200,241,53,0.12)' : '#141416',
+    border: `1px solid ${active ? 'rgba(200,241,53,0.4)' : '#2A2A30'}`,
+    color: active ? '#C8F135' : '#7A7A8C',
+  });
+
   return (
     <div className="min-h-screen" style={{ background: '#0D0D0F' }}>
       <header className="sticky top-0 z-20 border-b px-4 md:px-8 h-14 flex items-center gap-4"
         style={{ background: 'rgba(13,13,15,0.92)', backdropFilter: 'blur(12px)', borderColor: '#2A2A30' }}>
-        <Link href="/projects" className="flex items-center gap-2 font-body text-sm" style={{ color: '#7A7A8C' }}
-          onMouseEnter={e => { e.currentTarget.style.color = '#E8E8F0'; }}
-          onMouseLeave={e => { e.currentTarget.style.color = '#7A7A8C'; }}
-        ><ArrowLeft size={14} /> Projects</Link>
+        <Link href="/projects" className="flex items-center gap-2 font-body text-sm" style={{ color: '#7A7A8C' }}>
+          <ArrowLeft size={14} /> Projects
+        </Link>
         <span style={{ color: '#2A2A30' }}>·</span>
         <span className="font-mono text-xs" style={{ color: '#7A7A8C' }}>New Project</span>
       </header>
 
       <main className="max-w-xl mx-auto px-4 md:px-8 py-8">
-        {/* Steps */}
         <div className="flex items-center gap-2 mb-8">
           {STEPS.map((s, i) => (
             <div key={s} className="flex items-center gap-2">
@@ -94,22 +127,40 @@ export default function CreateProjectPage() {
           </div>
         )}
 
-        {/* Step 0 */}
         {step === 0 && (
           <div className="flex flex-col gap-5">
             <div>
               <h2 className="font-display font-bold text-xl mb-1" style={{ color: '#E8E8F0' }}>What are you building?</h2>
               <p className="font-body text-sm" style={{ color: '#7A7A8C' }}>Give it a name and the one-line pitch.</p>
             </div>
-            <FF label="Project name"><FI value={form.name} onChange={v => setForm({...form, name: v})} placeholder="Near Now, EcoTrack, MediAlert..." /></FF>
-            <FF label="Tagline"><FI value={form.tagline} onChange={v => setForm({...form, tagline: v})} placeholder="One sentence that explains it" /></FF>
+            <FF label="Project name"><FI value={form.name} onChange={v => setForm({ ...form, name: v })} placeholder="Near Now, EcoTrack, MediAlert..." /></FF>
+            <FF label="Tagline"><FI value={form.tagline} onChange={v => setForm({ ...form, tagline: v })} placeholder="One sentence that explains it" /></FF>
             <FF label="Category">
               <div className="flex flex-wrap gap-2">
                 {CATEGORIES.map(cat => (
-                  <button key={cat} onClick={() => setForm({...form, category: cat})}
-                    className="h-8 px-3 rounded-full font-mono text-xs transition-all"
-                    style={{ background: form.category === cat ? 'rgba(200,241,53,0.12)' : '#141416', border: `1px solid ${form.category === cat ? 'rgba(200,241,53,0.4)' : '#2A2A30'}`, color: form.category === cat ? '#C8F135' : '#7A7A8C' }}>
+                  <button key={cat} onClick={() => setForm({ ...form, category: cat })}
+                    className="h-8 px-3 rounded-full font-mono text-xs transition-all" style={chip(form.category === cat)}>
                     {cat}
+                  </button>
+                ))}
+              </div>
+            </FF>
+            <FF label="Project stage">
+              <div className="flex flex-wrap gap-2">
+                {STAGES.map(s => (
+                  <button key={s.key} onClick={() => setForm({ ...form, stage: s.key })}
+                    className="h-8 px-3 rounded-full font-mono text-xs transition-all" style={chip(form.stage === s.key)}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </FF>
+            <FF label="Time commitment you need">
+              <div className="flex flex-wrap gap-2">
+                {COMMITMENTS.map(c => (
+                  <button key={c.key} onClick={() => setForm({ ...form, commitment: c.key })}
+                    className="h-8 px-3 rounded-full font-mono text-xs transition-all" style={chip(form.commitment === c.key)}>
+                    {c.label}
                   </button>
                 ))}
               </div>
@@ -117,7 +168,6 @@ export default function CreateProjectPage() {
           </div>
         )}
 
-        {/* Step 1 */}
         {step === 1 && (
           <div className="flex flex-col gap-5">
             <div>
@@ -135,8 +185,8 @@ export default function CreateProjectPage() {
               </div>
             )}
             <input type="text" placeholder="Type a technology and press Enter" value={form.stackInput}
-              onChange={e => setForm({...form, stackInput: e.target.value})}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addStack(form.stackInput); }}}
+              onChange={e => setForm({ ...form, stackInput: e.target.value })}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addStack(form.stackInput); } }}
               className="w-full h-10 px-3 rounded-xl font-mono text-sm outline-none transition-all"
               style={{ background: '#141416', border: '1px solid #2A2A30', color: '#E8E8F0' }}
               onFocus={e => { e.target.style.borderColor = '#C8F135'; e.target.style.boxShadow = '0 0 0 3px rgba(200,241,53,0.06)'; }}
@@ -155,12 +205,11 @@ export default function CreateProjectPage() {
           </div>
         )}
 
-        {/* Step 2 */}
         {step === 2 && (
           <div className="flex flex-col gap-5">
             <div>
               <h2 className="font-display font-bold text-xl mb-1" style={{ color: '#E8E8F0' }}>Who do you need?</h2>
-              <p className="font-body text-sm" style={{ color: '#7A7A8C' }}>Select open roles. Optional — you can add more later.</p>
+              <p className="font-body text-sm" style={{ color: '#7A7A8C' }}>Select open roles. Optional, you can add more later.</p>
             </div>
             {form.roles.length > 0 && (
               <div className="flex flex-col gap-2">
@@ -185,7 +234,6 @@ export default function CreateProjectPage() {
           </div>
         )}
 
-        {/* Step 3 */}
         {step === 3 && (
           <div className="flex flex-col gap-5">
             <div>
@@ -193,7 +241,7 @@ export default function CreateProjectPage() {
               <p className="font-body text-sm" style={{ color: '#7A7A8C' }}>Give potential teammates enough context to get excited.</p>
             </div>
             <FF label="Description">
-              <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={5}
+              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={5}
                 placeholder="What problem does it solve? Who is it for? What makes it interesting?"
                 className="w-full px-3 py-2.5 rounded-xl font-body text-sm outline-none resize-none transition-all"
                 style={{ background: '#141416', border: '1px solid #2A2A30', color: '#E8E8F0' }}
@@ -201,10 +249,9 @@ export default function CreateProjectPage() {
                 onBlur={e => { e.target.style.borderColor = '#2A2A30'; e.target.style.boxShadow = 'none'; }}
               />
             </FF>
-            <FF label="GitHub URL (optional)"><FI value={form.github} onChange={v => setForm({...form, github: v})} placeholder="github.com/your/repo" /></FF>
-            <FF label="Live URL (optional)"><FI value={form.live} onChange={v => setForm({...form, live: v})} placeholder="yourproject.in" /></FF>
+            <FF label="GitHub URL (optional)"><FI value={form.github} onChange={v => setForm({ ...form, github: v })} placeholder="github.com/your/repo" /></FF>
+            <FF label="Live URL (optional)"><FI value={form.live} onChange={v => setForm({ ...form, live: v })} placeholder="yourproject.in" /></FF>
 
-            {/* Preview */}
             <div className="rounded-xl border p-4" style={{ background: '#1C1C20', borderColor: '#2A2A30' }}>
               <p className="font-mono text-[10px] mb-3" style={{ color: '#7A7A8C' }}>PREVIEW</p>
               <p className="font-display font-bold text-base mb-1" style={{ color: '#E8E8F0' }}>{form.name}</p>
@@ -214,21 +261,18 @@ export default function CreateProjectPage() {
               </div>
               {form.roles.length > 0 && (
                 <p className="font-mono text-[10px]" style={{ color: '#C8F135' }}>
-                  {form.roles.length} open role{form.roles.length > 1 ? 's' : ''}: {form.roles.map(r => r.role).join(', ')}
+                  Needs: {form.roles.map(r => r.role).join(', ')}
                 </p>
               )}
             </div>
           </div>
         )}
 
-        {/* Nav */}
         <div className="flex items-center justify-between mt-8">
           {step > 0 ? (
             <button onClick={() => setStep(step - 1)}
               className="flex items-center gap-2 font-body text-sm px-4 py-2.5 rounded-xl border transition-all"
               style={{ borderColor: '#2A2A30', color: '#7A7A8C' }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = '#3A3A44'; e.currentTarget.style.color = '#E8E8F0'; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = '#2A2A30'; e.currentTarget.style.color = '#7A7A8C'; }}
             ><ArrowLeft size={14} /> Back</button>
           ) : <div />}
 
@@ -236,15 +280,11 @@ export default function CreateProjectPage() {
             <button onClick={() => setStep(step + 1)} disabled={!canNext[step]}
               className="flex items-center gap-2 font-display font-semibold text-sm px-6 py-2.5 rounded-xl transition-all"
               style={{ background: canNext[step] ? '#C8F135' : '#1C1C20', color: canNext[step] ? '#0D0D0F' : '#3A3A46' }}
-              onMouseEnter={e => { if (canNext[step]) e.currentTarget.style.background = '#d4f547'; }}
-              onMouseLeave={e => { if (canNext[step]) e.currentTarget.style.background = '#C8F135'; }}
             >Next <ArrowRight size={14} /></button>
           ) : (
             <button onClick={handleSubmit} disabled={!canNext[step] || submitting}
               className="flex items-center gap-2 font-display font-semibold text-sm px-6 py-2.5 rounded-xl transition-all"
               style={{ background: canNext[step] && !submitting ? '#C8F135' : '#1C1C20', color: canNext[step] && !submitting ? '#0D0D0F' : '#3A3A46' }}
-              onMouseEnter={e => { if (canNext[step] && !submitting) e.currentTarget.style.background = '#d4f547'; }}
-              onMouseLeave={e => { if (canNext[step] && !submitting) e.currentTarget.style.background = '#C8F135'; }}
             >{submitting ? 'Launching...' : 'Launch project 🚀'}</button>
           )}
         </div>

@@ -248,6 +248,7 @@ export async function createProjectAction(payload: {
       meta: payload.tagline.trim(),
       tags: payload.stack.slice(0, 4),
       xp: rpcRes?.xp_awarded ?? 150,
+      project_id: newProjectId,
     });
 
     revalidatePath('/projects');

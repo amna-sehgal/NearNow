@@ -18,6 +18,7 @@ export interface Activity {
   xp?: number;
   timestamp: string;
   isFresh?: boolean;
+  projectId?: string;
 }
 
 export interface Project {

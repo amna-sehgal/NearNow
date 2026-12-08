@@ -3,6 +3,45 @@
 import { createClient } from '@/lib/supabase/server';
 import { Activity, ACTIVITIES, formatRelativeTime } from '@/lib/data';
 
+const ACTIVITY_SELECT = `
+  id,
+  type,
+  content,
+  meta,
+  tags,
+  xp,
+  project_id,
+  created_at,
+  profiles (
+    id,
+    name,
+    handle,
+    avatar,
+    college
+  )
+`;
+
+function mapRow(row: any): Activity {
+  const profile = Array.isArray(row.profiles) ? row.profiles[0] : (row.profiles || {});
+  return {
+    id: row.id,
+    type: row.type,
+    user: {
+      name: profile?.name || 'Anonymous Student',
+      handle: profile?.handle || 'builder',
+      avatar: profile?.avatar || 'SB',
+      college: profile?.college || 'College',
+    },
+    content: row.content,
+    meta: row.meta || undefined,
+    tags: row.tags || [],
+    xp: row.xp || undefined,
+    timestamp: formatRelativeTime(row.created_at),
+    isFresh: new Date().getTime() - new Date(row.created_at).getTime() < 15 * 60 * 1000,
+    projectId: row.project_id || undefined,
+  };
+}
+
 export async function fetchActivities(options?: {
   filter?: string;
   search?: string;
@@ -12,22 +51,7 @@ export async function fetchActivities(options?: {
 
     let query = supabase
       .from('activities')
-      .select(`
-        id,
-        type,
-        content,
-        meta,
-        tags,
-        xp,
-        created_at,
-        profiles (
-          id,
-          name,
-          handle,
-          avatar,
-          college
-        )
-      `)
+      .select(ACTIVITY_SELECT)
       .order('created_at', { ascending: false });
 
     if (options?.filter && options.filter !== 'all') {
@@ -37,7 +61,6 @@ export async function fetchActivities(options?: {
     const { data, error } = await query;
 
     if (error || !data || data.length === 0) {
-      // Fallback to local mock data filtered client-side if Supabase has no data or error
       const search = options?.search?.toLowerCase();
       return ACTIVITIES.filter(a => {
         const matchesFilter = !options?.filter || options.filter === 'all' || a.type === options.filter;
@@ -49,32 +72,11 @@ export async function fetchActivities(options?: {
       });
     }
 
-    const mappedActivities: Activity[] = data.map((row: any) => {
-      const profile = Array.isArray(row.profiles) ? row.profiles[0] : (row.profiles || {});
-      const createdAt = row.created_at;
-      const isFresh = new Date().getTime() - new Date(createdAt).getTime() < 15 * 60 * 1000; // Fresh if < 15m
-
-      return {
-        id: row.id,
-        type: row.type,
-        user: {
-          name: profile?.name || 'Anonymous Student',
-          handle: profile?.handle || 'builder',
-          avatar: profile?.avatar || 'SB',
-          college: profile?.college || 'College',
-        },
-        content: row.content,
-        meta: row.meta || undefined,
-        tags: row.tags || [],
-        xp: row.xp || undefined,
-        timestamp: formatRelativeTime(createdAt),
-        isFresh,
-      };
-    });
+    const mapped: Activity[] = data.map((row: any) => mapRow(row));
 
     if (options?.search) {
       const s = options.search.toLowerCase();
-      return mappedActivities.filter(a =>
+      return mapped.filter(a =>
         a.user.name.toLowerCase().includes(s) ||
         a.content.toLowerCase().includes(s) ||
         a.user.college.toLowerCase().includes(s) ||
@@ -82,7 +84,7 @@ export async function fetchActivities(options?: {
       );
     }
 
-    return mappedActivities;
+    return mapped;
   } catch {
     return ACTIVITIES;
   }
@@ -94,50 +96,16 @@ export async function fetchActivityById(id: string): Promise<Activity | null> {
 
     const { data, error } = await supabase
       .from('activities')
-      .select(`
-        id,
-        type,
-        content,
-        meta,
-        tags,
-        xp,
-        created_at,
-        profiles (
-          id,
-          name,
-          handle,
-          avatar,
-          college
-        )
-      `)
+      .select(ACTIVITY_SELECT)
       .eq('id', id)
       .single();
 
     if (error || !data) {
-      // Check fallback static ACTIVITIES array
       const staticMatch = ACTIVITIES.find(a => a.id === id);
       return staticMatch || null;
     }
 
-    const row: any = data;
-    const profile = Array.isArray(row.profiles) ? row.profiles[0] : (row.profiles || {});
-
-    return {
-      id: row.id,
-      type: row.type,
-      user: {
-        name: profile?.name || 'Anonymous Student',
-        handle: profile?.handle || 'builder',
-        avatar: profile?.avatar || 'SB',
-        college: profile?.college || 'College',
-      },
-      content: row.content,
-      meta: row.meta || undefined,
-      tags: row.tags || [],
-      xp: row.xp || undefined,
-      timestamp: formatRelativeTime(row.created_at),
-      isFresh: new Date().getTime() - new Date(row.created_at).getTime() < 15 * 60 * 1000,
-    };
+    return mapRow(data);
   } catch {
     return ACTIVITIES.find(a => a.id === id) || null;
   }
@@ -152,7 +120,6 @@ export async function createActivityAction(payload: {
   try {
     const supabase = await createClient();
 
-    // Check authentication
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -163,7 +130,6 @@ export async function createActivityAction(payload: {
       return { error: 'Activity type and content are required.' };
     }
 
-    // Ensure profile exists for user
     const { data: profile } = await supabase
       .from('profiles')
       .select('id')
@@ -171,7 +137,6 @@ export async function createActivityAction(payload: {
       .single();
 
     if (!profile) {
-      // Create profile automatically if missing
       const emailHandle = user.email?.split('@')[0] || 'builder';
       const name = user.user_metadata?.name || 'Student Builder';
       const college = user.user_metadata?.college || 'Indian College';

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, Layers, Users, Bell, User, MapPin, MessageSquare } from 'lucide-react';
+import { Activity, Layers, Users, Bell, User, MapPin, MessageSquare, Radio } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -39,6 +39,7 @@ export default function MobileNav() {
     { href: '/communities',                           icon: MessageSquare, label: 'Communities' },
     { href: '/match',                                 icon: Users,         label: 'Match'       },
     { href: '/notifications',                         icon: Bell,          label: 'Alerts', badge: unread },
+    { href: '/live', icon: Radio, label: 'Live' },
     { href: handle ? `/profile/${handle}` : '/feed',  icon: User,          label: 'Profile'     },
   ];
 

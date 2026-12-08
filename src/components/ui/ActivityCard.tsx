@@ -1,20 +1,22 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Avatar from './Avatar';
 import Tag from './Tag';
 import { Activity } from '@/lib/data';
-import { Zap, Trophy, Rocket, Code2, Search, GitMerge, Plus, Heart, MessageCircle } from 'lucide-react';
+import { Zap, Trophy, Rocket, Code2, Search, GitMerge, Plus, Heart, MessageCircle, Flag } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
 const typeConfig = {
   earned_xp:         { icon: Zap,      label: 'Skill Mission', color: '#C8F135' },
   joined_project:    { icon: Plus,     label: 'Joined',        color: '#C8F135' },
   won_hackathon:     { icon: Trophy,   label: 'Won',           color: '#C8F135' },
-  deployed:          { icon: Rocket,   label: 'Deployed',      color: '#9BB82A' },
-  looking_for:       { icon: Search,   label: 'Looking',       color: '#7A7A8C' },
+  deployed:          { icon: Rocket,   label: 'Shipped',       color: '#9BB82A' },
+  looking_for:       { icon: Search,   label: 'Needs help',    color: '#C8F135' },
   completed_mission: { icon: Code2,    label: 'Mission',       color: '#C8F135' },
   started_project:   { icon: Plus,     label: 'New Project',   color: '#9BB82A' },
   contributed_oss:   { icon: GitMerge, label: 'Open Source',   color: '#9BB82A' },
+  milestone:         { icon: Flag,     label: 'Milestone',     color: '#C8F135' },
 };
 
 interface ActivityCardProps {
@@ -25,6 +27,7 @@ interface ActivityCardProps {
 }
 
 export default function ActivityCard({ activity, blurred, delay = 0, showLikes = true }: ActivityCardProps) {
+  const router = useRouter();
   const config = typeConfig[activity.type as keyof typeof typeConfig] || typeConfig.earned_xp;
   const Icon = config.icon;
 
@@ -39,21 +42,18 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
 
-      // Get like count
       const { count: lCount } = await supabase
         .from('activity_likes')
         .select('*', { count: 'exact', head: true })
         .eq('activity_id', activity.id);
       setLikeCount(lCount || 0);
 
-      // Get comment count
       const { count: cCount } = await supabase
         .from('activity_comments')
         .select('*', { count: 'exact', head: true })
         .eq('activity_id', activity.id);
       setCommentCount(cCount || 0);
 
-      // Check if current user liked
       if (user) {
         const { data: myLike } = await supabase
           .from('activity_likes')
@@ -78,7 +78,6 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
     if (!user) { setLiking(false); return; }
 
     if (liked) {
-      // Unlike
       await supabase
         .from('activity_likes')
         .delete()
@@ -87,7 +86,6 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
       setLiked(false);
       setLikeCount(prev => Math.max(0, prev - 1));
     } else {
-      // Like
       await supabase.from('activity_likes').insert({
         activity_id: activity.id,
         user_id: user.id,
@@ -95,7 +93,6 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
       setLiked(true);
       setLikeCount(prev => prev + 1);
 
-      // Notify post owner — get owner first
       const { data: activityRow } = await supabase
         .from('activities')
         .select('user_id, content')
@@ -122,6 +119,8 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
     setLiking(false);
   };
 
+  const wantsContributors = activity.type === 'started_project' || activity.type === 'looking_for';
+
   return (
     <div
       className={`volt-left-bar ${activity.isFresh ? 'fresh' : ''} card-hover relative bg-[#141416] border border-[#2A2A30] rounded-xl pl-6 pr-5 py-4 cursor-pointer`}
@@ -135,7 +134,6 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
       <div className="flex items-start gap-3">
         <Avatar initials={activity.user.avatar} size="md" />
         <div className="flex-1 min-w-0">
-          {/* Top row */}
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <span className="font-mono text-xs" style={{ color: config.color }}>
               {activity.user.handle}
@@ -150,7 +148,6 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
             </div>
           </div>
 
-          {/* Content */}
           <p className="text-[#E8E8F0] text-sm font-body mb-1 leading-snug">
             <span className="font-display font-medium">{activity.user.name}</span>
             {' '}{activity.content}
@@ -161,12 +158,10 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
             )}
           </p>
 
-          {/* Meta */}
           {activity.meta && (
             <p className="text-[#7A7A8C] text-xs mb-2 font-body">{activity.meta}</p>
           )}
 
-          {/* Tags + timestamp */}
           <div className="flex items-center gap-1.5 flex-wrap mb-3">
             {activity.tags?.map(tag => <Tag key={tag} label={tag} />)}
             <span className="ml-auto font-mono text-[10px] text-[#3A3A46]">
@@ -174,14 +169,27 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
             </span>
           </div>
 
-          {/* Like + Comment row */}
+          {/* Action first: something the reader can do */}
+          {activity.projectId && !blurred && (
+            <button
+              onClick={e => {
+                e.preventDefault();
+                e.stopPropagation();
+                router.push(`/projects/${activity.projectId}`);
+              }}
+              className="mb-3 font-display font-medium text-xs px-3 py-1.5 rounded-lg transition-all"
+              style={{ background: 'rgba(200,241,53,0.1)', color: '#C8F135', border: '1px solid rgba(200,241,53,0.25)' }}
+            >
+              {wantsContributors ? 'See open roles & join →' : 'View project →'}
+            </button>
+          )}
+
           {showLikes && !blurred && (
             <div className="flex items-center gap-4 pt-2 border-t" style={{ borderColor: '#1C1C20' }}>
-              {/* Like button */}
               <button
                 onClick={handleLike}
                 disabled={liking}
-                className="flex items-center gap-1.5 transition-all duration-150 group"
+                className="flex items-center gap-1.5 transition-all duration-150"
                 style={{ color: liked ? '#C8F135' : '#3A3A46' }}
                 onMouseEnter={e => { if (!liked) e.currentTarget.style.color = '#7A7A8C'; }}
                 onMouseLeave={e => { if (!liked) e.currentTarget.style.color = '#3A3A46'; }}
@@ -194,7 +202,6 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
                 <span className="font-mono text-[11px]">{likeCount > 0 ? likeCount : ''}</span>
               </button>
 
-              {/* Comment count — click goes to detail */}
               <div className="flex items-center gap-1.5" style={{ color: '#3A3A46' }}>
                 <MessageCircle size={14} />
                 <span className="font-mono text-[11px]">{commentCount > 0 ? commentCount : ''}</span>
@@ -204,7 +211,6 @@ export default function ActivityCard({ activity, blurred, delay = 0, showLikes =
         </div>
       </div>
 
-      {/* Fresh indicator */}
       {activity.isFresh && (
         <div
           className="pulse-dot absolute top-4 right-4 w-1.5 h-1.5 rounded-full"
