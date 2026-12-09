@@ -99,13 +99,15 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
         .from('projects')
         .select('*')
         .contains('members', JSON.stringify([{ handle }]))
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(50);
 
       const { data: ownedProjects } = await supabase
         .from('projects')
         .select('*')
         .eq('owner_id', profileData.id)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(50);
 
       const allProjects = [...(ownedProjects || []), ...(projectData || [])];
       const unique = allProjects.filter((p: any, i: number, a: any[]) => a.findIndex((x: any) => x.id === p.id) === i);

@@ -45,6 +45,8 @@ function mapRow(row: any): Activity {
 export async function fetchActivities(options?: {
   filter?: string;
   search?: string;
+  userId?: string;
+  limit?: number;
 }): Promise<Activity[]> {
   try {
     const supabase = await createClient();
@@ -58,7 +60,12 @@ export async function fetchActivities(options?: {
       query = query.eq('type', options.filter);
     }
 
-    const { data, error } = await query;
+    const [{ data, error }, { data: authData }] = await Promise.all([
+      query,
+      supabase.auth.getUser(),
+    ]);
+
+    const user = authData?.user;
 
     if (error || !data || data.length === 0) {
       const search = options?.search?.toLowerCase();
@@ -86,6 +93,9 @@ export async function fetchActivities(options?: {
 
     return mapped;
   } catch {
+    if (options?.userId) {
+      return [];
+    }
     return ACTIVITIES;
   }
 }

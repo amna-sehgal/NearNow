@@ -19,6 +19,9 @@ export interface Activity {
   timestamp: string;
   isFresh?: boolean;
   projectId?: string;
+  likeCount?: number;
+  commentCount?: number;
+  isLiked?: boolean;
 }
 
 export interface Project {

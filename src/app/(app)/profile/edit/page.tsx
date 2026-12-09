@@ -46,13 +46,25 @@ export default function EditProfilePage() {
 
   const handleSave = async () => {
     if (!user) return;
+    if (!form.college.trim() || form.college === 'Other') {
+      setError('Please select or enter your college name.');
+      return;
+    }
     setSaving(true);
     setError('');
     const supabase = createClient();
 
+    const normalizedCollege = form.college.trim();
+
     const { error: updateError } = await supabase
       .from('profiles')
-      .update({ ...form, skills, looking_for: lookingFor, updated_at: new Date().toISOString() })
+      .update({
+        ...form,
+        college: normalizedCollege,
+        skills,
+        looking_for: lookingFor,
+        updated_at: new Date().toISOString()
+      })
       .eq('id', user.id);
 
     if (updateError) { setError(updateError.message); setSaving(false); return; }

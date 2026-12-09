@@ -7,6 +7,7 @@ import ActivityCard from '@/components/ui/ActivityCard';
 import { Activity } from '@/lib/data';
 import { fetchActivityById, fetchActivities } from '@/lib/actions/activities';
 import { createClient } from '@/lib/supabase/client';
+import { useProfile } from '@/lib/supabase/hooks';
 import {
   ArrowLeft, Zap, Trophy, Code2, Rocket, GitMerge, Flag,
   Plus, Search, Heart, MessageCircle, Send, Loader2, AlertCircle, Trash2
@@ -46,8 +47,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentInput, setCommentInput] = useState('');
   const [posting, setPosting] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [currentProfile, setCurrentProfile] = useState<any>(null);
+  const { profile: currentProfile, user: currentUser } = useProfile();
   const [activityOwnerId, setActivityOwnerId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,13 +61,11 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
 
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-          setCurrentUser(user);
           const { data: prof } = await supabase
             .from('profiles')
             .select('name, handle, avatar')
             .eq('id', user.id)
             .single();
-          setCurrentProfile(prof);
         }
 
         const item = await fetchActivityById(id);
@@ -109,7 +107,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
           a.user.college === item.user.college ||
           a.tags?.some(t => item.tags?.includes(t))
         )).slice(0, 3);
-        if (isMounted) setRelated(rel);
+        setRelated(rel);
       } catch {
         if (isMounted) setNotFoundState(true);
       } finally {
@@ -150,7 +148,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
       isMounted = false;
       supabase.removeChannel(channel);
     };
-  }, [id]);
+  }, [id, currentUser?.id]);
 
   const handleLike = async () => {
     if (liking || !currentUser) return;
