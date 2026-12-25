@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchActivities } from '@/lib/actions/activities';
-import { Activity } from '@/lib/data';
+import { ACTIVITIES, Activity } from '@/lib/data';
 import ActivityCard from '@/components/ui/ActivityCard';
 import { Plus, Search, Zap, Code2, Rocket, Flag } from 'lucide-react';
 
@@ -16,15 +16,19 @@ const FILTERS = [
 ];
 
 export default function FeedPage() {
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Seed the first paint with the bundled feed so a slow network never leaves
+  // the main timeline blank. The server response replaces it when available.
+  const [activities, setActivities] = useState<Activity[]>(ACTIVITIES);
+  const [loading, setLoading] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const isMounted = { current: true };
     const load = async () => {
-      setLoading(true);
+      const localFallback = ACTIVITIES.filter(a => activeFilter === 'all' || a.type === activeFilter);
+      setActivities(localFallback);
+      setLoading(false);
       const data = await fetchActivities({ filter: activeFilter });
       if (isMounted.current) {
         setActivities(data || []);

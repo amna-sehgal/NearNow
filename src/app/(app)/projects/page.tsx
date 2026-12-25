@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/lib/supabase/hooks';
+import { PROJECTS, ProjectFull } from '@/lib/mock';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import { STAGE_LABEL, COMMIT_LABEL } from '@/lib/project-meta';
@@ -39,6 +40,21 @@ interface ProjectRecord {
   members?: ProjectMember[] | null;
   stage?: string | null;
   commitment?: string | null;
+}
+
+function toProjectRecord(project: ProjectFull): ProjectRecord {
+  return {
+    id: project.id,
+    name: project.name,
+    tagline: project.tagline,
+    category: project.category,
+    stack: project.stack,
+    tasks: project.tasks,
+    open_roles: project.openRoles,
+    members: project.members,
+    stage: project.status,
+    commitment: 'ongoing',
+  };
 }
 
 function ProjectCard({ project, isOwner }: { project: ProjectRecord; isOwner?: boolean }) {
@@ -122,8 +138,10 @@ function ProjectCard({ project, isOwner }: { project: ProjectRecord; isOwner?: b
 
 export default function ProjectsPage() {
   const { profile } = useProfile();
-  const [projects, setProjects] = useState<ProjectRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Render the bundled project catalogue immediately; the database response
+  // replaces it when available instead of leaving the page blank.
+  const [projects, setProjects] = useState<ProjectRecord[]>(() => PROJECTS.map(toProjectRecord));
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [stackFilter, setStackFilter] = useState('');
@@ -138,7 +156,7 @@ export default function ProjectsPage() {
         .select('*')
         .order('created_at', { ascending: false })
         .limit(50);
-      setProjects(data || []);
+      if (data && data.length > 0) setProjects(data);
       setLoading(false);
     };
     load();

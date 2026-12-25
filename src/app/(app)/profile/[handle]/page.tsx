@@ -105,7 +105,9 @@ function safeUrl(u: string) {
 export default function ProfilePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = use(params);
   const { profile: myProfile, user } = useProfile();
-  const [profile, setProfile] = useState<ProfileView | null>(null);
+  const [profile, setProfile] = useState<ProfileView | null>(() => (
+    myProfile?.handle === handle ? myProfile : null
+  ));
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [activities, setActivities] = useState<ProfileActivity[]>([]);
   const [contribs, setContribs] = useState<Contribution[]>([]);
@@ -114,7 +116,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
   const [badges, setBadges] = useState<BadgeItem[]>([]);
   const [xpLogs, setXpLogs] = useState<XpLogItem[]>([]);
   const [showXpModal, setShowXpModal] = useState<boolean>(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => myProfile?.handle !== handle);
   const [connStatus, setConnStatus] = useState<ConnStatus>('none');
   const [connecting, setConnecting] = useState(false);
 
@@ -133,56 +135,36 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
       if (!profileData) { setLoading(false); return; }
       setProfile(profileData);
 
-      const { data: av } = await supabase
-        .from('availability')
-        .select('intent, expires_at')
-        .eq('user_id', profileData.id)
-        .gt('expires_at', new Date().toISOString())
-        .maybeSingle();
-      setLiveNow(av);
-
-      const [bData, xData] = await Promise.all([
+      const [
+        { data: av },
+        bData,
+        xData,
+        { data: projectData },
+        { data: ownedProjects },
+        { data: activityData },
+        { data: cs },
+        { data: collabs },
+      ] = await Promise.all([
+        supabase.from('availability').select('intent, expires_at').eq('user_id', profileData.id).gt('expires_at', new Date().toISOString()).maybeSingle(),
         fetchUserBadges(handle),
         fetchXpHistory(profileData.id),
+        supabase.from('projects').select('*').contains('members', JSON.stringify([{ handle }])).order('created_at', { ascending: false }).limit(50),
+        supabase.from('projects').select('*').eq('owner_id', profileData.id).order('created_at', { ascending: false }).limit(50),
+        supabase.from('activities').select('*').eq('user_id', profileData.id).order('created_at', { ascending: false }).limit(10),
+        supabase.from('project_contributions').select('id, title, link, status, created_at, project_id, projects:project_id(name)').eq('user_id', profileData.id).order('created_at', { ascending: false }).limit(20),
+        supabase.rpc('completed_collab_count', { profile_id_input: profileData.id }),
       ]);
+
+      setLiveNow(av);
       setBadges(bData);
       setXpLogs(xData);
-
-      const { data: projectData } = await supabase
-        .from('projects')
-        .select('*')
-        .contains('members', JSON.stringify([{ handle }]))
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      const { data: ownedProjects } = await supabase
-        .from('projects')
-        .select('*')
-        .eq('owner_id', profileData.id)
-        .order('created_at', { ascending: false })
-        .limit(50);
 
       const allProjects = [...(ownedProjects || []), ...(projectData || [])];
       const unique = allProjects.filter((p: ProjectSummary, i: number, a: ProjectSummary[]) => a.findIndex(x => x.id === p.id) === i);
       setProjects(unique);
 
-      const { data: activityData } = await supabase
-        .from('activities')
-        .select('*')
-        .eq('user_id', profileData.id)
-        .order('created_at', { ascending: false })
-        .limit(10);
       setActivities(activityData || []);
-
-      const { data: cs } = await supabase
-        .from('project_contributions')
-        .select('id, title, link, status, created_at, project_id, projects:project_id(name)')
-        .eq('user_id', profileData.id)
-        .order('created_at', { ascending: false })
-        .limit(20);
       setContribs(cs || []);
-
-      const { data: collabs } = await supabase.rpc('completed_collab_count', { profile_id_input: profileData.id });
       setCollabCount(typeof collabs === 'number' ? collabs : 0);
 
       setLoading(false);

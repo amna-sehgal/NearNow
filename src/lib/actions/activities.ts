@@ -79,6 +79,11 @@ export async function fetchActivities(options?: {
       query = query.eq('type', options.filter);
     }
 
+    // Keep the feed payload bounded as activity history grows. The UI only
+    // renders the latest updates, so fetching an unbounded timeline adds
+    // latency without improving the experience.
+    query = query.limit(Math.min(Math.max(options?.limit || 50, 1), 100));
+
     const request = query;
     const timeout = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error('Activity feed request timed out')), 5000);
