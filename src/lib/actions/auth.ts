@@ -79,16 +79,16 @@ export async function signUpUser(formData: {
     }
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('=============================================');
     console.error('[signUpUser Exception]:', err);
-    if (err.cause) {
+    if (err instanceof Error && err.cause) {
       console.error('[signUpUser Error Cause]:', err.cause);
     }
     console.error('=============================================');
 
     return {
-      error: err?.message || 'Unable to connect to authentication server. Please check your Supabase URL & Anon Key.',
+      error: err instanceof Error ? err.message : 'Unable to connect to authentication server. Please check your Supabase URL & Anon Key.',
     };
   }
 }
@@ -117,16 +117,16 @@ export async function signInUser(formData: {
     }
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('=============================================');
     console.error('[signInUser Exception]:', err);
-    if (err.cause) {
+    if (err instanceof Error && err.cause) {
       console.error('[signInUser Error Cause]:', err.cause);
     }
     console.error('=============================================');
 
     return {
-      error: err?.message || 'Unable to connect to authentication server. Please check your Supabase URL & Anon Key.',
+      error: err instanceof Error ? err.message : 'Unable to connect to authentication server. Please check your Supabase URL & Anon Key.',
     };
   }
 }

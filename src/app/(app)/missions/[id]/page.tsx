@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fetchMissionById, completeMissionAction, Mission } from '@/lib/actions/missions';
 import Tag from '@/components/ui/Tag';
-import { ArrowLeft, Zap, CheckCircle2, Clock, Award, Send, Loader2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Award, Send, Loader2, AlertCircle } from 'lucide-react';
 
 export default function MissionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);

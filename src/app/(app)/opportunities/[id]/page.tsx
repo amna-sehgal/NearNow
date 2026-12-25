@@ -4,8 +4,9 @@ import { use, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fetchOpportunityById, Opportunity } from '@/lib/actions/opportunities';
+import { safeExternalUrl } from '@/lib/supabase/security';
 import Tag from '@/components/ui/Tag';
-import { ArrowLeft, Compass, Calendar, MapPin, ExternalLink, Loader2 } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, ExternalLink, Loader2 } from 'lucide-react';
 
 export default function OpportunityDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -89,7 +90,7 @@ export default function OpportunityDetailPage({ params }: { params: Promise<{ id
           </div>
 
           <a
-            href={opportunity.applyUrl}
+            href={safeExternalUrl(opportunity.applyUrl) || '#'}
             target="_blank"
             rel="noreferrer"
             className="w-full h-12 rounded-xl font-display font-semibold text-sm transition-all flex items-center justify-center gap-2"

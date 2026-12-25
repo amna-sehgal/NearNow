@@ -3,7 +3,10 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/lib/supabase/hooks';
+import { safeExternalUrl } from '@/lib/supabase/security';
+import type { Profile } from '@/lib/supabase/hooks';
 import { fetchUserBadges, fetchXpHistory, BadgeItem, XpLogItem } from '@/lib/actions/reputation';
+import type { Activity } from '@/lib/data';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import ActivityCard from '@/components/ui/ActivityCard';
@@ -44,24 +47,76 @@ const INTENT_TEXT: Record<string, string> = {
 
 type ConnStatus = 'none' | 'pending_sent' | 'pending_received' | 'connected';
 
+interface ProfileView extends Profile {
+  contribution?: string | null;
+  building_goal?: string | null;
+  collab_pref?: string | null;
+}
+
+interface ProjectSummary {
+  id: string;
+  name: string;
+  stage?: string | null;
+  status?: string | null;
+  tagline?: string | null;
+  stack?: string[] | null;
+}
+
+interface ProfileActivity {
+  id: string;
+  type: Activity['type'];
+  content: string;
+  meta?: string | null;
+  tags?: string[] | null;
+  xp?: number | null;
+  created_at: string;
+  project_id?: string | null;
+}
+
+interface ContributionProject {
+  name?: string | null;
+}
+
+interface Contribution {
+  id: string;
+  title: string;
+  link?: string | null;
+  status: string;
+  created_at: string;
+  project_id: string;
+  projects?: ContributionProject | ContributionProject[] | null;
+}
+
+interface AvailabilityPreview {
+  intent: string;
+  expires_at: string;
+}
+
+interface ConnectionRow {
+  sender_id: string;
+  receiver_id: string;
+  status: string;
+}
+
 function safeUrl(u: string) {
-  const t = u.trim();
-  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  return safeExternalUrl(u) || '#';
 }
 
 export default function ProfilePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = use(params);
   const { profile: myProfile, user } = useProfile();
-  const [profile, setProfile] = useState<any>(null);
-  const [projects, setProjects] = useState<any[]>([]);
-  const [activities, setActivities] = useState<any[]>([]);
-  const [contribs, setContribs] = useState<any[]>([]);
+  const [profile, setProfile] = useState<ProfileView | null>(() => (
+    myProfile?.handle === handle ? myProfile : null
+  ));
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [activities, setActivities] = useState<ProfileActivity[]>([]);
+  const [contribs, setContribs] = useState<Contribution[]>([]);
   const [collabCount, setCollabCount] = useState(0);
-  const [liveNow, setLiveNow] = useState<any>(null);
+  const [liveNow, setLiveNow] = useState<AvailabilityPreview | null>(null);
   const [badges, setBadges] = useState<BadgeItem[]>([]);
   const [xpLogs, setXpLogs] = useState<XpLogItem[]>([]);
   const [showXpModal, setShowXpModal] = useState<boolean>(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => myProfile?.handle !== handle);
   const [connStatus, setConnStatus] = useState<ConnStatus>('none');
   const [connecting, setConnecting] = useState(false);
 
@@ -80,56 +135,36 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
       if (!profileData) { setLoading(false); return; }
       setProfile(profileData);
 
-      const { data: av } = await supabase
-        .from('availability')
-        .select('intent, expires_at')
-        .eq('user_id', profileData.id)
-        .gt('expires_at', new Date().toISOString())
-        .maybeSingle();
-      setLiveNow(av);
-
-      const [bData, xData] = await Promise.all([
+      const [
+        { data: av },
+        bData,
+        xData,
+        { data: projectData },
+        { data: ownedProjects },
+        { data: activityData },
+        { data: cs },
+        { data: collabs },
+      ] = await Promise.all([
+        supabase.from('availability').select('intent, expires_at').eq('user_id', profileData.id).gt('expires_at', new Date().toISOString()).maybeSingle(),
         fetchUserBadges(handle),
         fetchXpHistory(profileData.id),
+        supabase.from('projects').select('*').contains('members', JSON.stringify([{ handle }])).order('created_at', { ascending: false }).limit(50),
+        supabase.from('projects').select('*').eq('owner_id', profileData.id).order('created_at', { ascending: false }).limit(50),
+        supabase.from('activities').select('*').eq('user_id', profileData.id).order('created_at', { ascending: false }).limit(10),
+        supabase.from('project_contributions').select('id, title, link, status, created_at, project_id, projects:project_id(name)').eq('user_id', profileData.id).order('created_at', { ascending: false }).limit(20),
+        supabase.rpc('completed_collab_count', { profile_id_input: profileData.id }),
       ]);
+
+      setLiveNow(av);
       setBadges(bData);
       setXpLogs(xData);
 
-      const { data: projectData } = await supabase
-        .from('projects')
-        .select('*')
-        .contains('members', JSON.stringify([{ handle }]))
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      const { data: ownedProjects } = await supabase
-        .from('projects')
-        .select('*')
-        .eq('owner_id', profileData.id)
-        .order('created_at', { ascending: false })
-        .limit(50);
-
       const allProjects = [...(ownedProjects || []), ...(projectData || [])];
-      const unique = allProjects.filter((p: any, i: number, a: any[]) => a.findIndex((x: any) => x.id === p.id) === i);
+      const unique = allProjects.filter((p: ProjectSummary, i: number, a: ProjectSummary[]) => a.findIndex(x => x.id === p.id) === i);
       setProjects(unique);
 
-      const { data: activityData } = await supabase
-        .from('activities')
-        .select('*')
-        .eq('user_id', profileData.id)
-        .order('created_at', { ascending: false })
-        .limit(10);
       setActivities(activityData || []);
-
-      const { data: cs } = await supabase
-        .from('project_contributions')
-        .select('id, title, link, status, created_at, project_id, projects:project_id(name)')
-        .eq('user_id', profileData.id)
-        .order('created_at', { ascending: false })
-        .limit(20);
       setContribs(cs || []);
-
-      const { data: collabs } = await supabase.rpc('completed_collab_count', { profile_id_input: profileData.id });
       setCollabCount(typeof collabs === 'number' ? collabs : 0);
 
       setLoading(false);
@@ -146,7 +181,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
         .select('sender_id, receiver_id, status')
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
 
-      const conn = (data || []).find((c: any) =>
+      const conn = (data || []).find((c: ConnectionRow) =>
         (c.sender_id === user.id && c.receiver_id === profile.id) ||
         (c.sender_id === profile.id && c.receiver_id === user.id)
       );
@@ -200,12 +235,12 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
   );
 
   const xpPercent = Math.min(((profile?.xp || 0) / (profile?.xp_to_next || 100)) * 100, 100);
-  const confirmedContribs = contribs.filter((c: any) => c.status === 'confirmed').length;
+  const confirmedContribs = contribs.filter(c => c.status === 'confirmed').length;
 
-  const toCard = (a: any) => ({
+  const toCard = (a: ProfileActivity): Activity => ({
     id: a.id, type: a.type,
     user: { name: profile.name, handle: profile.handle, avatar: profile.avatar || 'NN', college: profile.college || '' },
-    content: a.content, meta: a.meta, tags: a.tags || [], xp: a.xp,
+    content: a.content, meta: a.meta || undefined, tags: a.tags || [], xp: a.xp ?? undefined,
     timestamp: new Date(a.created_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }),
     isFresh: false,
     projectId: a.project_id || undefined,
@@ -409,8 +444,8 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
           <div>
             <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>PROOF OF CONTRIBUTION</h2>
             <div className="flex flex-col gap-2">
-              {contribs.map((c: any) => {
-                const proj: any = Array.isArray(c.projects) ? c.projects[0] : c.projects;
+              {contribs.map(c => {
+                const proj = Array.isArray(c.projects) ? c.projects[0] : c.projects;
                 const confirmed = c.status === 'confirmed';
                 return (
                   <div key={c.id} className="rounded-xl border p-3 flex items-start gap-3"
@@ -452,7 +487,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
           <div>
             <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>PROJECTS</h2>
             <div className="flex flex-col gap-3">
-              {projects.map((p: any) => (
+              {projects.map(p => (
                 <Link key={p.id} href={`/projects/${p.id}`}
                   className="card-hover flex items-start gap-4 p-4 rounded-xl border"
                   style={{ background: '#141416', borderColor: '#2A2A30' }}>
@@ -481,7 +516,7 @@ export default function ProfilePage({ params }: { params: Promise<{ handle: stri
           <div>
             <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>RECENT ACTIVITY</h2>
             <div className="flex flex-col gap-3">
-              {activities.map((a: any) => <ActivityCard key={a.id} activity={toCard(a)} />)}
+              {activities.map(a => <ActivityCard key={a.id} activity={toCard(a)} />)}
             </div>
           </div>
         )}

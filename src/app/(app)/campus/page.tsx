@@ -11,21 +11,53 @@ import {
   CampusStats,
   CampusEvent,
 } from '@/lib/actions/campus';
-import { UserProfile, ProjectFull, COLLEGES } from '@/lib/mock';
+import { UserProfile, ProjectFull, COLLEGES, PROFILES, PROJECTS } from '@/lib/mock';
 import { ALL_CAMPUSES_LABEL } from '@/lib/constants';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import { MapPin, Users, Layers, Trophy, Calendar, ExternalLink, Star, ChevronRight, Search, X } from 'lucide-react';
 
+const MOCK_BUILDERS = Object.values(PROFILES);
+const MOCK_STATS: CampusStats = {
+  college: ALL_CAMPUSES_LABEL,
+  activeBuilders: MOCK_BUILDERS.length,
+  liveProjects: PROJECTS.length,
+  hackathonTeams: Math.max(1, Math.floor(PROJECTS.length * 0.4)),
+  totalReputation: MOCK_BUILDERS.reduce((sum, builder) => sum + builder.reputation, 0),
+  totalXp: MOCK_BUILDERS.reduce((sum, builder) => sum + builder.xp, 0),
+};
+
+function localCampusData(college: string) {
+  const builders = college === ALL_CAMPUSES_LABEL
+    ? MOCK_BUILDERS
+    : MOCK_BUILDERS.filter(builder => builder.college.toLowerCase().includes(college.toLowerCase()));
+  const projects = college === ALL_CAMPUSES_LABEL
+    ? PROJECTS
+    : PROJECTS.filter(project => project.college.toLowerCase().includes(college.toLowerCase()));
+  const stats = college === ALL_CAMPUSES_LABEL
+    ? MOCK_STATS
+    : {
+      ...MOCK_STATS,
+      college,
+      activeBuilders: builders.length,
+      liveProjects: projects.length,
+      hackathonTeams: Math.max(0, Math.floor(projects.length * 0.4)),
+      totalReputation: builders.reduce((sum, builder) => sum + builder.reputation, 0),
+      totalXp: builders.reduce((sum, builder) => sum + builder.xp, 0),
+    };
+  return { stats, builders, projects };
+}
+
 export default function CampusPage() {
   const [availableColleges, setAvailableColleges] = useState<string[]>(COLLEGES);
   const [selectedCollege, setSelectedCollege] = useState<string>(ALL_CAMPUSES_LABEL);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [stats, setStats] = useState<CampusStats | null>(null);
-  const [builders, setBuilders] = useState<UserProfile[]>([]);
-  const [projects, setProjects] = useState<ProjectFull[]>([]);
+  const initialCampus = localCampusData(ALL_CAMPUSES_LABEL);
+  const [stats, setStats] = useState<CampusStats | null>(initialCampus.stats);
+  const [builders, setBuilders] = useState<UserProfile[]>(initialCampus.builders);
+  const [projects, setProjects] = useState<ProjectFull[]>(initialCampus.projects);
   const [events, setEvents] = useState<CampusEvent[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'leaderboard' | 'builders' | 'projects' | 'events'>('leaderboard');
 
   // Load available colleges dynamically on mount
@@ -52,7 +84,11 @@ export default function CampusPage() {
   useEffect(() => {
     let isMounted = true;
     async function loadData() {
-      setLoading(true);
+      const local = localCampusData(selectedCollege);
+      setStats(local.stats);
+      setBuilders(local.builders);
+      setProjects(local.projects);
+      setLoading(false);
       const [sData, bData, pData, eData] = await Promise.all([
         fetchCampusStats(selectedCollege),
         fetchCampusBuilders(selectedCollege),
@@ -60,9 +96,9 @@ export default function CampusPage() {
         fetchCampusEvents(selectedCollege),
       ]);
       if (isMounted) {
-        setStats(sData);
-        setBuilders(bData);
-        setProjects(pData);
+        if (sData) setStats(sData);
+        if (bData.length > 0) setBuilders(bData);
+        if (pData.length > 0) setProjects(pData);
         setEvents(eData);
         setLoading(false);
       }

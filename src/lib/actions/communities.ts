@@ -3,6 +3,7 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { UserProfile } from '@/lib/mock';
+import { isUuid } from '@/lib/supabase/security';
 
 export interface Community {
   id: string;
@@ -104,11 +105,13 @@ export async function fetchCommunityById(idOrSlug: string): Promise<Community | 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
-    const { data: r, error } = await supabase
-      .from('communities')
-      .select('*')
-      .or(`id.eq.${idOrSlug},slug.eq.${idOrSlug}`)
-      .single();
+    const lookup = idOrSlug.trim();
+    if (!lookup || lookup.length > 128) return null;
+
+    const communityQuery = supabase.from('communities').select('*');
+    const { data: r, error } = isUuid(lookup)
+      ? await communityQuery.eq('id', lookup).maybeSingle()
+      : await communityQuery.eq('slug', lookup.toLowerCase().replace(/[^a-z0-9-]/g, '')).maybeSingle();
 
     let isJoined = false;
     if (user && r) {

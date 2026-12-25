@@ -3,23 +3,31 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchMissions, Mission } from '@/lib/actions/missions';
+import { STATIC_MISSIONS } from '@/lib/mock-content';
 import Tag from '@/components/ui/Tag';
-import { Zap, CheckCircle2, Clock, Award, ChevronRight, Loader2 } from 'lucide-react';
+import { Zap, CheckCircle2, Clock, ChevronRight, Loader2 } from 'lucide-react';
 
 const CATEGORIES = ['All', 'Frontend', 'Backend', 'AI / ML', 'DevOps', 'Open Source'];
 
+function localMissions(category: string): Mission[] {
+  return STATIC_MISSIONS
+    .filter(mission => category === 'All' || mission.category === category)
+    .map(mission => ({ ...mission }));
+}
+
 export default function MissionsPage() {
   const [activeCategory, setActiveCategory] = useState('All');
-  const [missions, setMissions] = useState<Mission[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [missions, setMissions] = useState<Mission[]>(() => localMissions('All'));
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     async function load() {
-      setLoading(true);
+      setMissions(localMissions(activeCategory));
+      setLoading(false);
       try {
         const data = await fetchMissions(activeCategory);
-        if (isMounted) setMissions(data);
+        if (isMounted && data.length > 0) setMissions(data);
       } catch (err) {
         console.error('[MissionsPage Error]:', err);
       } finally {

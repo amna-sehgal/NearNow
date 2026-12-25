@@ -21,7 +21,26 @@ const ACTIVITY_SELECT = `
   )
 `;
 
-function mapRow(row: any): Activity {
+interface ActivityProfileRow {
+  name?: string | null;
+  handle?: string | null;
+  avatar?: string | null;
+  college?: string | null;
+}
+
+interface ActivityRow {
+  id: string;
+  type: Activity['type'];
+  content: string;
+  meta?: string | null;
+  tags?: string[] | null;
+  xp?: number | null;
+  project_id?: string | null;
+  created_at: string;
+  profiles?: ActivityProfileRow | ActivityProfileRow[] | null;
+}
+
+function mapRow(row: ActivityRow): Activity {
   const profile = Array.isArray(row.profiles) ? row.profiles[0] : (row.profiles || {});
   return {
     id: row.id,
@@ -60,12 +79,16 @@ export async function fetchActivities(options?: {
       query = query.eq('type', options.filter);
     }
 
-    const [{ data, error }, { data: authData }] = await Promise.all([
-      query,
-      supabase.auth.getUser(),
-    ]);
+    // Keep the feed payload bounded as activity history grows. The UI only
+    // renders the latest updates, so fetching an unbounded timeline adds
+    // latency without improving the experience.
+    query = query.limit(Math.min(Math.max(options?.limit || 50, 1), 100));
 
-    const user = authData?.user;
+    const request = query;
+    const timeout = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('Activity feed request timed out')), 5000);
+    });
+    const { data, error } = await Promise.race([request, timeout]);
 
     if (error || !data || data.length === 0) {
       const search = options?.search?.toLowerCase();
@@ -79,7 +102,7 @@ export async function fetchActivities(options?: {
       });
     }
 
-    const mapped: Activity[] = data.map((row: any) => mapRow(row));
+    const mapped: Activity[] = data.map((row: ActivityRow) => mapRow(row));
 
     if (options?.search) {
       const s = options.search.toLowerCase();
@@ -179,7 +202,7 @@ export async function createActivityAction(payload: {
     }
 
     return { success: true, activityId: data.id };
-  } catch (err: any) {
-    return { error: err.message || 'Failed to create activity post.' };
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Failed to create activity post.' };
   }
 }

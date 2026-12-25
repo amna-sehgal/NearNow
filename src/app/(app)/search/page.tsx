@@ -1,12 +1,68 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { safeExternalUrl, sanitizeSearchTerm } from '@/lib/supabase/security';
 import Link from 'next/link';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import { Search, Users, Layers, Zap, Star } from 'lucide-react';
 
-const TABS = [
+type SearchTabKey = 'people' | 'projects' | 'missions' | 'opportunities';
+
+interface SearchPerson {
+  id: string;
+  name?: string | null;
+  handle: string;
+  avatar?: string | null;
+  college?: string | null;
+  year?: string | null;
+  skills?: string[] | null;
+  reputation?: number | null;
+}
+
+interface SearchProjectRole {
+  role: string;
+  filled?: boolean;
+}
+
+interface SearchProject {
+  id: string;
+  name: string;
+  status?: string | null;
+  category?: string | null;
+  tagline?: string | null;
+  stack?: string[] | null;
+  open_roles?: SearchProjectRole[] | null;
+}
+
+interface SearchMission {
+  id: string;
+  title: string;
+  difficulty?: string | null;
+  description?: string | null;
+  xp?: number | null;
+  category?: string | null;
+  estimated_time?: string | null;
+}
+
+interface SearchOpportunity {
+  id: string;
+  title: string;
+  type?: string | null;
+  company_or_org?: string | null;
+  deadline?: string | null;
+  stipend_or_prize?: string | null;
+  apply_url?: string | null;
+}
+
+interface SearchResults {
+  people: SearchPerson[];
+  projects: SearchProject[];
+  missions: SearchMission[];
+  opportunities: SearchOpportunity[];
+}
+
+const TABS: { key: SearchTabKey; label: string; icon: typeof Users }[] = [
   { key: 'people',       label: 'People',       icon: Users  },
   { key: 'projects',     label: 'Projects',     icon: Layers },
   { key: 'missions',     label: 'Missions',     icon: Zap    },
@@ -15,8 +71,8 @@ const TABS = [
 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState('people');
-  const [results, setResults] = useState<Record<string, any[]>>({
+  const [tab, setTab] = useState<SearchTabKey>('people');
+  const [results, setResults] = useState<SearchResults>({
     people: [], projects: [], missions: [], opportunities: [],
   });
   const [loading, setLoading] = useState(false);
@@ -31,7 +87,12 @@ export default function SearchPage() {
     setLoading(true);
     setSearched(true);
     const supabase = createClient();
-    const term = q.trim().toLowerCase();
+    const term = sanitizeSearchTerm(q).toLowerCase();
+    if (!term) {
+      setResults({ people: [], projects: [], missions: [], opportunities: [] });
+      setLoading(false);
+      return;
+    }
 
     const [people, projects, missions, opportunities] = await Promise.all([
       supabase
@@ -56,11 +117,16 @@ export default function SearchPage() {
         .limit(20),
     ]);
 
-    setResults({
+    const nextResults: SearchResults = {
       people: people.data || [],
       projects: projects.data || [],
       missions: missions.data || [],
       opportunities: opportunities.data || [],
+    };
+    setResults(nextResults);
+    setTab(currentTab => {
+      if (nextResults[currentTab].length > 0) return currentTab;
+      return TABS.find(candidate => nextResults[candidate.key].length > 0)?.key || currentTab;
     });
     setLoading(false);
   }, []);
@@ -174,7 +240,7 @@ export default function SearchPage() {
         {searched && !loading && totalResults > 0 && (
           <div className="flex flex-col gap-3">
             {/* People */}
-            {tab === 'people' && currentResults.map((person: any, i: number) => (
+            {tab === 'people' && (currentResults as SearchPerson[]).map((person, i) => (
               <Link key={person.id} href={`/profile/${person.handle}`}
                 className="card-hover flex items-center gap-4 p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}
@@ -200,7 +266,7 @@ export default function SearchPage() {
             ))}
 
             {/* Projects */}
-            {tab === 'projects' && currentResults.map((project: any, i: number) => (
+            {tab === 'projects' && (currentResults as SearchProject[]).map((project, i) => (
               <Link key={project.id} href={`/projects/${project.id}`}
                 className="card-hover flex flex-col p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}
@@ -217,16 +283,16 @@ export default function SearchPage() {
                 <div className="flex flex-wrap gap-1.5">
                   {project.stack?.slice(0, 5).map((s: string) => <Tag key={s} label={s} />)}
                 </div>
-                {(project.open_roles || []).filter((r: any) => !r.filled).length > 0 && (
+                {(project.open_roles || []).filter(r => !r.filled).length > 0 && (
                   <p className="font-mono text-[10px] mt-2" style={{ color: '#C8F135' }}>
-                    {(project.open_roles || []).filter((r: any) => !r.filled).length} open role(s)
+                    {(project.open_roles || []).filter(r => !r.filled).length} open role(s)
                   </p>
                 )}
               </Link>
             ))}
 
             {/* Missions */}
-            {tab === 'missions' && currentResults.map((mission: any, i: number) => (
+            {tab === 'missions' && (currentResults as SearchMission[]).map((mission, i) => (
               <div key={mission.id}
                 className="flex items-start gap-4 p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}
@@ -256,7 +322,7 @@ export default function SearchPage() {
             ))}
 
             {/* Opportunities */}
-            {tab === 'opportunities' && currentResults.map((opp: any, i: number) => (
+            {tab === 'opportunities' && (currentResults as SearchOpportunity[]).map((opp, i) => (
               <div key={opp.id}
                 className="flex items-start gap-4 p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}
@@ -277,8 +343,8 @@ export default function SearchPage() {
                   <div className="flex items-center gap-3 flex-wrap">
                     {opp.deadline && <span className="font-mono text-[10px]" style={{ color: '#3A3A46' }}>Deadline: {opp.deadline}</span>}
                     {opp.stipend_or_prize && <span className="font-mono text-[10px]" style={{ color: '#C8F135' }}>{opp.stipend_or_prize}</span>}
-                    {opp.apply_url && (
-                      <a href={opp.apply_url} target="_blank" rel="noreferrer"
+                    {safeExternalUrl(opp.apply_url) && (
+                      <a href={safeExternalUrl(opp.apply_url) || '#'} target="_blank" rel="noreferrer"
                         className="font-mono text-[10px] transition-colors"
                         style={{ color: '#7A7A8C' }}
                         onMouseEnter={e => { e.currentTarget.style.color = '#C8F135'; }}

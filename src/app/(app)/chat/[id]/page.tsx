@@ -12,6 +12,36 @@ const OUTCOMES = [
   { key: 'dropped',    label: 'No longer pursuing' },
 ];
 
+interface ChatMatch {
+  id: string;
+  user_a: string;
+  user_b: string;
+  status: string;
+  goal?: string | null;
+  agreed_role?: string | null;
+  next_step?: string | null;
+  outcome?: string | null;
+}
+
+interface ChatProfile {
+  id: string;
+  name: string;
+  handle: string;
+  avatar?: string | null;
+  college?: string | null;
+}
+
+interface ChatMessage {
+  id: string;
+  sender_id: string;
+  content: string;
+  created_at?: string | null;
+}
+
+interface RealtimePayload<T> {
+  new: T;
+}
+
 export default function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
@@ -21,9 +51,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const [denied, setDenied] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [myName, setMyName] = useState('');
-  const [match, setMatch] = useState<any>(null);
-  const [other, setOther] = useState<any>(null);
-  const [messages, setMessages] = useState<any[]>([]);
+  const [match, setMatch] = useState<ChatMatch | null>(null);
+  const [other, setOther] = useState<ChatProfile | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -73,12 +103,12 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       .channel(`chat-${id}`)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${id}` },
-        (payload: { new: any }) => {
-          setMessages((prev: any[]) => prev.some((x: any) => x.id === payload.new.id) ? prev : [...prev, payload.new]);
+        (payload: RealtimePayload<ChatMessage>) => {
+          setMessages(prev => prev.some(x => x.id === payload.new.id) ? prev : [...prev, payload.new]);
         })
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'live_matches', filter: `id=eq.${id}` },
-        (payload: { new: any }) => {
+        (payload: RealtimePayload<ChatMatch>) => {
           setMatch(payload.new);
           setGoal(payload.new.goal || '');
           setRole(payload.new.agreed_role || '');
@@ -105,7 +135,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       .insert({ match_id: id, sender_id: userId, content: text })
       .select().single();
     if (!error && row) {
-      setMessages((prev: any[]) => prev.some((x: any) => x.id === row.id) ? prev : [...prev, row]);
+      setMessages(prev => prev.some(x => x.id === row.id) ? prev : [...prev, row]);
       setInput('');
       // one unread notification per conversation (avoids spam)
       const { data: existing } = await supabase
@@ -142,7 +172,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
 
   const setOutcome = async (key: string) => {
     const supabase = createClient();
-    const patch: any = { outcome: key, updated_at: new Date().toISOString() };
+    const patch: { outcome: string; updated_at: string; status?: string } = { outcome: key, updated_at: new Date().toISOString() };
     if (key === 'dropped') patch.status = 'ended';
     await supabase.from('live_matches').update(patch).eq('id', id);
   };
@@ -267,7 +297,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
               Say hi, then agree on a first task above.
             </p>
           )}
-          {messages.map((m: any) => {
+          {messages.map(m => {
             const mine = m.sender_id === userId;
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>

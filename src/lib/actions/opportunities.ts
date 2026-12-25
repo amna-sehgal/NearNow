@@ -84,6 +84,19 @@ const OPPORTUNITIES: Opportunity[] = [
   },
 ];
 
+interface OpportunityRow {
+  id: string;
+  title: string;
+  company_or_org: string;
+  type: Opportunity['type'];
+  location?: string | null;
+  stipend_or_prize?: string | null;
+  deadline?: string | null;
+  description: string;
+  tags?: string[] | null;
+  apply_url?: string | null;
+}
+
 export async function fetchOpportunities(options?: {
   type?: string;
   search?: string;
@@ -110,7 +123,7 @@ export async function fetchOpportunities(options?: {
       });
     }
 
-    const mapped: Opportunity[] = rows.map((r: any) => ({
+    const mapped: Opportunity[] = rows.map((r: OpportunityRow) => ({
       id: r.id,
       title: r.title,
       companyOrOrg: r.company_or_org,

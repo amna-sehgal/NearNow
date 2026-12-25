@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, Layers, Zap, Search, ChevronRight, LogOut, User, Users, Bell, MapPin, MessageSquare, Radio } from 'lucide-react';
+import { Activity, Layers, Zap, Search, ChevronRight, LogOut, User, Bell, Radio } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import { createClient } from '@/lib/supabase/client';
 import { useEffect, useState } from 'react';

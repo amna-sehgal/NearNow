@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchActivities } from '@/lib/actions/activities';
-import { Activity } from '@/lib/data';
+import { ACTIVITIES, Activity } from '@/lib/data';
 import ActivityCard from '@/components/ui/ActivityCard';
 import { Plus, Search, Zap, Code2, Rocket, Flag } from 'lucide-react';
 
@@ -16,23 +16,31 @@ const FILTERS = [
 ];
 
 export default function FeedPage() {
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Seed the first paint with the bundled feed so a slow network never leaves
+  // the main timeline blank. The server response replaces it when available.
+  const [activities, setActivities] = useState<Activity[]>(ACTIVITIES);
+  const [loading, setLoading] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    let isMounted = true;
+    const isMounted = { current: true };
     const load = async () => {
-      setLoading(true);
+      const localFallback = ACTIVITIES.filter(a => activeFilter === 'all' || a.type === activeFilter);
+      setActivities(localFallback);
+      setLoading(false);
       const data = await fetchActivities({ filter: activeFilter });
-      if (isMounted) {
+      if (isMounted.current) {
         setActivities(data || []);
         setLoading(false);
       }
     };
 
-    fetchActivities();
+    load();
+
+    return () => {
+      isMounted.current = false;
+    };
   }, [activeFilter]);
 
   const filtered = activities.filter(a => {
@@ -44,24 +52,6 @@ export default function FeedPage() {
       a.content?.toLowerCase().includes(q) ||
       a.tags?.some((t: string) => t.toLowerCase().includes(q))
     );
-  });
-
-  const toCard = (a: any) => ({
-    id: a.id,
-    type: a.type,
-    user: {
-      name: a.profiles?.name || 'Builder',
-      handle: a.profiles?.handle || 'user',
-      avatar: a.profiles?.avatar || 'NN',
-      college: a.profiles?.college || '',
-    },
-    content: a.content,
-    meta: a.meta,
-    tags: a.tags || [],
-    xp: a.xp,
-    timestamp: new Date(a.created_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }),
-    isFresh: Date.now() - new Date(a.created_at).getTime() < 1000 * 60 * 30,
-    projectId: a.project_id || undefined,
   });
 
   return (

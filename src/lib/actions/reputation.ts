@@ -152,10 +152,15 @@ export async function fetchXpHistory(userId: string): Promise<XpLogItem[]> {
 export async function logXpTransaction(userId: string, amount: number, reason: string): Promise<void> {
   try {
     const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user || user.id !== userId || !Number.isInteger(amount) || amount <= 0 || amount > 500 || !reason.trim()) {
+      return;
+    }
+
     await supabase.from('xp_logs').insert({
-      user_id: userId,
+      user_id: user.id,
       amount,
-      reason,
+      reason: reason.trim().slice(0, 200),
     });
   } catch (e) {
     console.error('[logXpTransaction error]:', e);

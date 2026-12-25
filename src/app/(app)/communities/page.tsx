@@ -9,17 +9,28 @@ import {
   createCommunityAction,
   Community,
 } from '@/lib/actions/communities';
+import { STATIC_COMMUNITIES } from '@/lib/mock-content';
 import Tag from '@/components/ui/Tag';
 import { Users, Search, Plus, Check, X } from 'lucide-react';
 
 const CATEGORIES = ['All', 'Web Dev', 'AI / ML', 'Open Source', 'DevOps', 'Design', 'Web3'];
 
+function localCommunities(category: string, search: string): Community[] {
+  const query = search.trim().toLowerCase();
+  return STATIC_COMMUNITIES.filter(community => {
+    const matchesCategory = category === 'All' || community.category === category;
+    const matchesSearch = !query || [community.name, community.description, ...community.tags]
+      .some(value => value.toLowerCase().includes(query));
+    return matchesCategory && matchesSearch;
+  }).map(community => ({ ...community }));
+}
+
 export default function CommunitiesPage() {
-  const [communities, setCommunities] = useState<Community[]>([]);
+  const [communities, setCommunities] = useState<Community[]>(() => localCommunities('All', ''));
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [search, setSearch] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [joiningId, setJoiningId] = useState<string | null>(null);
 
@@ -42,11 +53,11 @@ export default function CommunitiesPage() {
   useEffect(() => {
     let isMounted = true;
     async function load() {
-      setLoading(true);
+      setCommunities(localCommunities(selectedCategory, debouncedSearch));
+      setLoading(false);
       const data = await fetchCommunities(selectedCategory, debouncedSearch);
       if (isMounted) {
-        setCommunities(data);
-        setLoading(false);
+        if (data.length > 0) setCommunities(data);
       }
     }
     load();
@@ -88,7 +99,7 @@ export default function CommunitiesPage() {
       setDescription('');
       // Reload communities
       const data = await fetchCommunities(selectedCategory, search);
-      setCommunities(data);
+      if (data.length > 0) setCommunities(data);
     }
   };
 

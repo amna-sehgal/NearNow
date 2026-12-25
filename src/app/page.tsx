@@ -20,11 +20,11 @@ function useInView(threshold = 0.1) {
     if (ref.current) obs.observe(ref.current);
     return () => obs.disconnect();
   }, [threshold]);
-  return { ref, inView };
+  return [ref, inView] as const;
 }
 
 function StatCard({ value, label, delay }: { value: string; label: string; delay: number }) {
-  const { ref, inView } = useInView();
+  const [ref, inView] = useInView();
   return (
     <div ref={ref} className="text-center transition-all duration-700" style={{ opacity: inView ? 1 : 0, transform: inView ? 'translateY(0)' : 'translateY(20px)', transitionDelay: `${delay}ms` }}>
       <div className="font-display font-bold text-4xl md:text-5xl" style={{ color: '#C8F135' }}>{value}</div>
@@ -44,8 +44,8 @@ export default function LandingPage() {
   const [mounted, setMounted] = useState(false);
   const [strokeReady, setStrokeReady] = useState(false);
   const [activities, setActivities] = useState<Activity[]>(ACTIVITIES.slice(0, 5));
-  const feedRef = useInView(0.05);
-  const featuresRef = useInView(0.1);
+  const [feedRef, feedInView] = useInView(0.05);
+  const [featuresRef, featuresInView] = useInView(0.1);
 
   useEffect(() => {
     const t1 = setTimeout(() => setMounted(true), 80);
@@ -213,7 +213,7 @@ export default function LandingPage() {
       {/* ── LIVE FEED PREVIEW ── */}
       <section className="py-20 px-6">
         <div className="max-w-2xl mx-auto">
-          <div ref={feedRef.ref} className="mb-8 transition-all duration-700" style={{ opacity: feedRef.inView ? 1 : 0, transform: feedRef.inView ? 'translateY(0)' : 'translateY(16px)' }}>
+          <div ref={feedRef} className="mb-8 transition-all duration-700" style={{ opacity: feedInView ? 1 : 0, transform: feedInView ? 'translateY(0)' : 'translateY(16px)' }}>
             <div className="flex items-center gap-2 mb-2">
               <span className="pulse-dot w-2 h-2 rounded-full" style={{ background: '#C8F135', display: 'inline-block' }} />
               <span className="font-mono text-xs" style={{ color: '#C8F135' }}>LIVE ACTIVITY</span>
@@ -226,7 +226,7 @@ export default function LandingPage() {
 
           <div className="flex flex-col gap-3 relative">
             {activities.map((activity, i) => (
-              <div key={activity.id} className="transition-all duration-700" style={{ opacity: feedRef.inView ? 1 : 0, transform: feedRef.inView ? 'translateY(0)' : 'translateY(24px)', transitionDelay: `${i * 80}ms` }}>
+              <div key={activity.id} className="transition-all duration-700" style={{ opacity: feedInView ? 1 : 0, transform: feedInView ? 'translateY(0)' : 'translateY(24px)', transitionDelay: `${i * 80}ms` }}>
                 <ActivityCard activity={activity} blurred={i >= 3} />
               </div>
             ))}
@@ -249,7 +249,7 @@ export default function LandingPage() {
       {/* ── FEATURES ── */}
       <section className="py-20 px-6 border-t" style={{ borderColor: '#2A2A30' }}>
         <div className="max-w-4xl mx-auto">
-          <div ref={featuresRef.ref} className="mb-12 transition-all duration-700" style={{ opacity: featuresRef.inView ? 1 : 0, transform: featuresRef.inView ? 'translateY(0)' : 'translateY(16px)' }}>
+          <div ref={featuresRef} className="mb-12 transition-all duration-700" style={{ opacity: featuresInView ? 1 : 0, transform: featuresInView ? 'translateY(0)' : 'translateY(16px)' }}>
             <span className="font-mono text-xs" style={{ color: '#7A7A8C' }}>WHAT YOU GET</span>
             <h2 className="font-display font-bold text-2xl md:text-3xl mt-2" style={{ color: '#E8E8F0' }}>Built for builders, not browsers.</h2>
           </div>
@@ -257,7 +257,7 @@ export default function LandingPage() {
             {FEATURES.map((f, i) => {
               const Icon = f.icon;
               return (
-                <div key={f.title} className="card-hover group p-6 rounded-xl border" style={{ background: '#141416', borderColor: '#2A2A30', opacity: featuresRef.inView ? 1 : 0, transform: featuresRef.inView ? 'translateY(0)' : 'translateY(24px)', transition: 'all 0.6s ease', transitionDelay: `${i * 80}ms` }}>
+                <div key={f.title} className="card-hover group p-6 rounded-xl border" style={{ background: '#141416', borderColor: '#2A2A30', opacity: featuresInView ? 1 : 0, transform: featuresInView ? 'translateY(0)' : 'translateY(24px)', transition: 'all 0.6s ease', transitionDelay: `${i * 80}ms` }}>
                   <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-4 transition-all duration-200 group-hover:scale-105" style={{ background: 'rgba(200,241,53,0.1)', border: '1px solid rgba(200,241,53,0.15)' }}>
                     <Icon size={16} style={{ color: '#C8F135' }} />
                   </div>

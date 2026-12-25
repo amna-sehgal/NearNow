@@ -16,9 +16,20 @@ const TYPE_CONFIG: Record<string, { icon: React.ElementType; color: string; bg: 
   default:               { icon: Bell,           color: '#7A7A8C', bg: 'rgba(42,42,48,0.5)'    },
 };
 
+interface Notification {
+    id: string;
+    type: string;
+    title: string;
+    body: string;
+    link?: string | null;
+    read: boolean;
+    created_at: string;
+}
+
 export default function NotificationsPage() {
     const { user } = useProfile();
-    const [notifications, setNotifications] = useState<any[]>([]);
+    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [renderedAt] = useState(() => Date.now());
     const [loading, setLoading] = useState(true);
     const [acting, setActing] = useState<string | null>(null);
 
@@ -82,7 +93,7 @@ export default function NotificationsPage() {
     };
 
     // Accept connection request
-    const acceptConnection = async (notif: any) => {
+    const acceptConnection = async (notif: Notification) => {
         if (!user) return;
         setActing(notif.id);
         const supabase = createClient();
@@ -131,7 +142,7 @@ export default function NotificationsPage() {
     };
 
     // Decline connection request
-    const declineConnection = async (notif: any) => {
+    const declineConnection = async (notif: Notification) => {
         if (!user) return;
         setActing(notif.id);
         const supabase = createClient();
@@ -161,7 +172,7 @@ export default function NotificationsPage() {
     const unreadCount = notifications.filter(n => !n.read).length;
 
     const timeAgo = (ts: string) => {
-        const diff = Date.now() - new Date(ts).getTime();
+        const diff = renderedAt - new Date(ts).getTime();
         const mins = Math.floor(diff / 60000);
         if (mins < 1) return 'just now';
         if (mins < 60) return `${mins}m ago`;
