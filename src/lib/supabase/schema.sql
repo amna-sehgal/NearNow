@@ -16,6 +16,9 @@ create table if not exists public.profiles (
   xp_to_next integer default 1000,
   skills text[] default '{}',
   looking_for text[] default '{}',
+  contribution text,
+  building_goal text,
+  collab_pref text,
   github text,
   linkedin text,
   portfolio text,
@@ -41,7 +44,7 @@ create policy "Users can update their own profile"
 
 -- Restrict column-level UPDATE grants so clients cannot alter xp or reputation directly
 revoke update on public.profiles from authenticated, anon, public;
-grant update (name, handle, avatar, college, year, location, bio, skills, looking_for, github, linkedin, portfolio, updated_at)
+grant update (name, handle, avatar, college, year, location, bio, skills, looking_for, contribution, building_goal, collab_pref, github, linkedin, portfolio, updated_at)
   on public.profiles to authenticated;
 
 -- 2. ACTIVITIES TABLE
@@ -573,3 +576,19 @@ create index if not exists idx_xp_logs_user_id on public.xp_logs(user_id);
 create index if not exists idx_xp_logs_source_key on public.xp_logs(source_key);
 create index if not exists idx_profiles_college on public.profiles(college);
 create index if not exists idx_projects_college on public.projects(college);
+
+-- Realtime publication used by Live Collaboration and chat.
+do $$
+declare
+  table_name text;
+begin
+  foreach table_name in array array['availability', 'live_matches', 'messages'] loop
+    if to_regclass(format('public.%I', table_name)) is not null then
+      begin
+        execute format('alter publication supabase_realtime add table public.%I', table_name);
+      exception when duplicate_object then
+        null;
+      end;
+    end;
+  end loop;
+end $$;

@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { respondToLiveMatch } from '@/lib/actions/live';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import { Radio, Clock, Check, X, MessageCircle } from 'lucide-react';
@@ -211,7 +212,9 @@ export default function LivePage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'availability' }, () => { load(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'live_matches' }, () => { load(); })
       .subscribe();
-    const timer = setInterval(() => { load(); }, 60000);
+    // Realtime is the primary path. A short polling fallback keeps presence
+    // accurate when a browser or network drops a Postgres change subscription.
+    const timer = setInterval(() => { load(); }, 10000);
     return () => { supabase.removeChannel(channel); clearInterval(timer); };
   }, [load]);
 
@@ -265,20 +268,9 @@ export default function LivePage() {
   const respond = async (m: LiveMatch, accept: boolean) => {
     if (!userId || !myProfile) return;
     setBusy(m.id);
-    const supabase = createClient();
-    await supabase.from('live_matches')
-      .update({ status: accept ? 'accepted' : 'declined', updated_at: new Date().toISOString() })
-      .eq('id', m.id);
-    if (accept) {
-      await supabase.from('notifications').insert({
-        user_id: m.user_a,
-        type: 'live_accepted',
-        title: 'Invite accepted',
-        body: `${myProfile.name} accepted. Say hi and agree on a first task.`,
-        link: `/chat/${m.id}`,
-        read: false,
-      });
-      router.push(`/chat/${m.id}`);
+    const result = await respondToLiveMatch(m.id, accept);
+    if (result.success && accept && result.chatId) {
+      router.push(`/chat/${result.chatId}`);
       return;
     }
     await load();
