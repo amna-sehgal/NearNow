@@ -7,7 +7,28 @@ import Tag from '@/components/ui/Tag';
 import { MapPin, GraduationCap, Filter, Check, Clock } from 'lucide-react';
 import { CANONICAL_COLLEGES } from '@/lib/constants';
 
-function computeMatch(me: any, other: any): number {
+interface MatchProfile {
+  id: string;
+  name: string;
+  handle: string;
+  avatar?: string | null;
+  college?: string | null;
+  location?: string | null;
+  bio?: string | null;
+  reputation?: number | null;
+  xp?: number | null;
+  year?: string | null;
+  skills?: string[] | null;
+  looking_for?: string[] | null;
+}
+
+interface ConnectionRow {
+  sender_id: string;
+  receiver_id: string;
+  status: string;
+}
+
+function computeMatch(me: MatchProfile | null, other: MatchProfile): number {
   if (!me || !other) return 0;
   let score = 0;
   const mySkills: string[] = me.skills || [];
@@ -25,7 +46,7 @@ function computeMatch(me: any, other: any): number {
   );
   if (theyNeedMe) score += 35;
   if (me.college && other.college && me.college === other.college) score += 10;
-  if (other.xp > 100) score += 10;
+  if ((other.xp ?? 0) > 100) score += 10;
   return Math.min(score, 99);
 }
 
@@ -37,7 +58,7 @@ const COLLEGES = CANONICAL_COLLEGES;
 
 export default function MatchPage() {
   const { profile, user } = useProfile();
-  const [matches, setMatches] = useState<any[]>([]);
+  const [matches, setMatches] = useState<MatchProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
   const [connStatuses, setConnStatuses] = useState<Record<string, ConnStatus>>({});
@@ -65,7 +86,7 @@ export default function MatchPage() {
 
       // Build status map for every connection
       const statusMap: Record<string, ConnStatus> = {};
-      (conns || []).forEach((c: any) => {
+      (conns || []).forEach((c: ConnectionRow) => {
         const otherId = c.sender_id === user.id ? c.receiver_id : c.sender_id;
         if (c.status === 'connected') {
           statusMap[otherId] = 'connected';
@@ -123,7 +144,7 @@ export default function MatchPage() {
     return '#3A3A46';
   };
 
-  const renderConnButton = (person: any) => {
+  const renderConnButton = (person: MatchProfile) => {
     const status = connStatuses[person.id] || 'none';
     const isActing = acting === person.id;
 
@@ -247,9 +268,10 @@ export default function MatchPage() {
             {processed.map((person, i) => {
               const score = person.matchScore;
               const mySkills: string[] = profile?.skills || [];
-              const sharedSkills = (person.skills || []).filter((s: string) => mySkills.includes(s));
+              const personSkills = person.skills ?? [];
+              const sharedSkills = personSkills.filter(s => mySkills.includes(s));
               const theyHaveWhatINeed = (profile?.looking_for || []).filter((r: string) =>
-                (person.skills || []).some((s: string) => s.toLowerCase().includes(r.toLowerCase().split(' ')[0]))
+                personSkills.some(s => s.toLowerCase().includes(r.toLowerCase().split(' ')[0]))
               );
 
               return (
@@ -321,10 +343,10 @@ export default function MatchPage() {
                             {theyHaveWhatINeed.slice(0, 3).map((r: string) => <Tag key={r} label={r} variant="volt" />)}
                           </div>
                         )}
-                        {person.skills?.length > 0 && (
+                        {personSkills.length > 0 && (
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-[10px] flex-shrink-0" style={{ color: '#3A3A46' }}>skills:</span>
-                            {person.skills.slice(0, 4).map((s: string) => <Tag key={s} label={s} />)}
+                            {personSkills.slice(0, 4).map(s => <Tag key={s} label={s} />)}
                           </div>
                         )}
                       </div>

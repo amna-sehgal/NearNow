@@ -6,7 +6,62 @@ import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import { Search, Users, Layers, Zap, Star } from 'lucide-react';
 
-const TABS = [
+type SearchTabKey = 'people' | 'projects' | 'missions' | 'opportunities';
+
+interface SearchPerson {
+  id: string;
+  name?: string | null;
+  handle: string;
+  avatar?: string | null;
+  college?: string | null;
+  year?: string | null;
+  skills?: string[] | null;
+  reputation?: number | null;
+}
+
+interface SearchProjectRole {
+  role: string;
+  filled?: boolean;
+}
+
+interface SearchProject {
+  id: string;
+  name: string;
+  status?: string | null;
+  category?: string | null;
+  tagline?: string | null;
+  stack?: string[] | null;
+  open_roles?: SearchProjectRole[] | null;
+}
+
+interface SearchMission {
+  id: string;
+  title: string;
+  difficulty?: string | null;
+  description?: string | null;
+  xp?: number | null;
+  category?: string | null;
+  estimated_time?: string | null;
+}
+
+interface SearchOpportunity {
+  id: string;
+  title: string;
+  type?: string | null;
+  company_or_org?: string | null;
+  deadline?: string | null;
+  stipend_or_prize?: string | null;
+  apply_url?: string | null;
+}
+
+interface SearchResults {
+  people: SearchPerson[];
+  projects: SearchProject[];
+  missions: SearchMission[];
+  opportunities: SearchOpportunity[];
+}
+
+const TABS: { key: SearchTabKey; label: string; icon: typeof Users }[] = [
   { key: 'people',       label: 'People',       icon: Users  },
   { key: 'projects',     label: 'Projects',     icon: Layers },
   { key: 'missions',     label: 'Missions',     icon: Zap    },
@@ -15,8 +70,8 @@ const TABS = [
 
 export default function SearchPage() {
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState('people');
-  const [results, setResults] = useState<Record<string, any[]>>({
+  const [tab, setTab] = useState<SearchTabKey>('people');
+  const [results, setResults] = useState<SearchResults>({
     people: [], projects: [], missions: [], opportunities: [],
   });
   const [loading, setLoading] = useState(false);
@@ -56,7 +111,7 @@ export default function SearchPage() {
         .limit(20),
     ]);
 
-    const nextResults: Record<string, any[]> = {
+    const nextResults: SearchResults = {
       people: people.data || [],
       projects: projects.data || [],
       missions: missions.data || [],
@@ -179,7 +234,7 @@ export default function SearchPage() {
         {searched && !loading && totalResults > 0 && (
           <div className="flex flex-col gap-3">
             {/* People */}
-            {tab === 'people' && currentResults.map((person: any, i: number) => (
+            {tab === 'people' && (currentResults as SearchPerson[]).map((person, i) => (
               <Link key={person.id} href={`/profile/${person.handle}`}
                 className="card-hover flex items-center gap-4 p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}
@@ -205,7 +260,7 @@ export default function SearchPage() {
             ))}
 
             {/* Projects */}
-            {tab === 'projects' && currentResults.map((project: any, i: number) => (
+            {tab === 'projects' && (currentResults as SearchProject[]).map((project, i) => (
               <Link key={project.id} href={`/projects/${project.id}`}
                 className="card-hover flex flex-col p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}
@@ -222,16 +277,16 @@ export default function SearchPage() {
                 <div className="flex flex-wrap gap-1.5">
                   {project.stack?.slice(0, 5).map((s: string) => <Tag key={s} label={s} />)}
                 </div>
-                {(project.open_roles || []).filter((r: any) => !r.filled).length > 0 && (
+                {(project.open_roles || []).filter(r => !r.filled).length > 0 && (
                   <p className="font-mono text-[10px] mt-2" style={{ color: '#C8F135' }}>
-                    {(project.open_roles || []).filter((r: any) => !r.filled).length} open role(s)
+                    {(project.open_roles || []).filter(r => !r.filled).length} open role(s)
                   </p>
                 )}
               </Link>
             ))}
 
             {/* Missions */}
-            {tab === 'missions' && currentResults.map((mission: any, i: number) => (
+            {tab === 'missions' && (currentResults as SearchMission[]).map((mission, i) => (
               <div key={mission.id}
                 className="flex items-start gap-4 p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}
@@ -261,7 +316,7 @@ export default function SearchPage() {
             ))}
 
             {/* Opportunities */}
-            {tab === 'opportunities' && currentResults.map((opp: any, i: number) => (
+            {tab === 'opportunities' && (currentResults as SearchOpportunity[]).map((opp, i) => (
               <div key={opp.id}
                 className="flex items-start gap-4 p-4 rounded-xl border"
                 style={{ background: '#141416', borderColor: '#2A2A30', animation: `float-up 0.4s ease forwards`, animationDelay: `${i * 40}ms`, opacity: 0 }}

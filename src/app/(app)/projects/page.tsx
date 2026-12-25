@@ -12,10 +12,40 @@ const CATEGORIES = ['All', 'EdTech', 'HealthTech', 'ClimaTech', 'Campus Life', '
 const ALL_STACKS = ['React', 'Next.js', 'Node.js', 'Python', 'TypeScript', 'MongoDB', 'PostgreSQL', 'React Native', 'Flutter', 'Docker', 'AWS', 'Figma', 'TensorFlow', 'FastAPI'];
 const ALL_ROLES = ['Frontend Developer', 'Backend Developer', 'Full Stack Developer', 'UI/UX Designer', 'ML Engineer', 'DevOps Engineer', 'Mobile Developer', 'Data Scientist'];
 
-function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) {
+interface ProjectTask {
+  done?: boolean;
+}
+
+interface ProjectRole {
+  role: string;
+  filled?: boolean;
+}
+
+interface ProjectMember {
+  handle?: string | null;
+  name?: string | null;
+  avatar?: string | null;
+}
+
+interface ProjectRecord {
+  id: string;
+  owner_id?: string | null;
+  name: string;
+  tagline?: string | null;
+  category?: string | null;
+  stack?: string[] | null;
+  tasks?: ProjectTask[] | null;
+  open_roles?: ProjectRole[] | null;
+  members?: ProjectMember[] | null;
+  stage?: string | null;
+  commitment?: string | null;
+}
+
+function ProjectCard({ project, isOwner }: { project: ProjectRecord; isOwner?: boolean }) {
   const tasks = project.tasks || [];
-  const openRoles = (project.open_roles || []).filter((r: any) => !r.filled);
-  const doneCount = tasks.filter((t: any) => t.done).length;
+  const openRoles = (project.open_roles || []).filter(r => !r.filled);
+  const projectStack = project.stack ?? [];
+  const doneCount = tasks.filter(t => t.done).length;
   const progress = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
   const members = project.members || [];
   const stage = project.stage || 'building';
@@ -47,8 +77,8 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
       </div>
 
       <div className="flex flex-wrap gap-1.5 mb-3">
-        {project.stack?.slice(0, 4).map((s: string) => <Tag key={s} label={s} />)}
-        {project.stack?.length > 4 && <Tag label={`+${project.stack.length - 4}`} />}
+        {projectStack.slice(0, 4).map(s => <Tag key={s} label={s} />)}
+        {projectStack.length > 4 && <Tag label={`+${projectStack.length - 4}`} />}
       </div>
 
       {tasks.length > 0 && (
@@ -65,7 +95,7 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center">
-          {members.slice(0, 3).map((m: any, i: number) => (
+          {members.slice(0, 3).map((m, i) => (
             <div key={m.handle || i} style={{ marginLeft: i > 0 ? '-6px' : 0, zIndex: 3 - i }}>
               <Avatar initials={m.avatar || m.name?.slice(0, 2) || 'NN'} size="sm" />
             </div>
@@ -74,7 +104,7 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
         </div>
         {openRoles.length > 0 && (
           <div className="flex flex-wrap gap-1 justify-end">
-            {openRoles.slice(0, 2).map((r: any) => (
+            {openRoles.slice(0, 2).map(r => (
               <span key={r.role} className="font-mono text-[10px] px-2 py-1 rounded-full"
                 style={{ background: 'rgba(200,241,53,0.08)', border: '1px solid rgba(200,241,53,0.15)', color: '#C8F135' }}>
                 Needs {r.role}
@@ -92,7 +122,7 @@ function ProjectCard({ project, isOwner }: { project: any; isOwner?: boolean }) 
 
 export default function ProjectsPage() {
   const { profile } = useProfile();
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
@@ -117,11 +147,11 @@ export default function ProjectsPage() {
   const myProjects = projects.filter(p => p.owner_id === profile?.id);
   const otherProjects = projects.filter(p => p.owner_id !== profile?.id);
 
-  const applyFilters = (list: any[]) => list.filter(p => {
+  const applyFilters = (list: ProjectRecord[]) => list.filter(p => {
     const matchSearch = !search || p.name?.toLowerCase().includes(search.toLowerCase()) || p.tagline?.toLowerCase().includes(search.toLowerCase());
     const matchCat = category === 'All' || p.category?.includes(category);
     const matchStack = !stackFilter || p.stack?.includes(stackFilter);
-    const matchRole = !roleFilter || p.open_roles?.some((r: any) => r.role === roleFilter && !r.filled);
+    const matchRole = !roleFilter || p.open_roles?.some(r => r.role === roleFilter && !r.filled);
     return matchSearch && matchCat && matchStack && matchRole;
   });
 

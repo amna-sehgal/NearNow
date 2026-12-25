@@ -26,7 +26,67 @@ interface Application {
   status: string;
   created_at: string;
   applicant_id: string;
-  profiles: any;
+  profiles: ProjectProfile | ProjectProfile[] | null;
+}
+
+interface ProjectProfile {
+  id?: string;
+  name?: string | null;
+  handle?: string | null;
+  avatar?: string | null;
+  college?: string | null;
+  skills?: string[] | null;
+}
+
+interface ProjectMember {
+  handle: string;
+  name?: string | null;
+  avatar?: string | null;
+  role?: string | null;
+}
+
+interface ProjectTask {
+  label: string;
+  done?: boolean;
+  owner?: string | null;
+}
+
+interface ProjectRole {
+  role: string;
+  skills?: string[] | null;
+  filled?: boolean;
+}
+
+interface ProjectDetail {
+  id: string;
+  owner_id: string;
+  name: string;
+  tagline?: string | null;
+  description?: string | null;
+  category?: string | null;
+  college?: string | null;
+  stage?: string | null;
+  commitment?: string | null;
+  stack?: string[] | null;
+  tasks?: ProjectTask[] | null;
+  open_roles?: ProjectRole[] | null;
+  members?: ProjectMember[] | null;
+  applicants?: number | null;
+  xp_reward?: number | null;
+  github_url?: string | null;
+  live_url?: string | null;
+}
+
+interface ProjectContribution {
+  id: string;
+  user_id: string;
+  title: string;
+  description?: string | null;
+  link?: string | null;
+  status: string;
+  created_at: string;
+  confirmed_by?: string | null;
+  profiles?: ProjectProfile | ProjectProfile[] | null;
 }
 
 function timeAgo(ts: string) {
@@ -48,9 +108,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const { id } = use(params);
   const { profile, user } = useProfile();
 
-  const [project, setProject] = useState<any>(null);
+  const [project, setProject] = useState<ProjectDetail | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
-  const [contribs, setContribs] = useState<any[]>([]);
+  const [contribs, setContribs] = useState<ProjectContribution[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [applied, setApplied] = useState<string | null>(null);
@@ -161,22 +221,23 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     if (!user || !project) return;
     setActing(app.id);
     const supabase = createClient();
-    const prof: any = Array.isArray(app.profiles) ? app.profiles[0] : app.profiles;
+    const prof = Array.isArray(app.profiles) ? app.profiles[0] : app.profiles;
 
     await supabase.from('project_applications').update({ status: 'accepted' }).eq('id', app.id);
 
     const currentMembers = project.members || [];
-    const alreadyMember = currentMembers.some((m: any) => m.handle === prof?.handle);
+    const alreadyMember = currentMembers.some(m => m.handle === prof?.handle);
     if (!alreadyMember) {
+      const memberHandle = prof?.handle || 'builder';
       const newMember = {
-        handle: prof?.handle,
+        handle: memberHandle,
         name: prof?.name,
         avatar: prof?.avatar || prof?.name?.slice(0, 2).toUpperCase() || 'NN',
         role: app.role,
       };
       const updated = [...currentMembers, newMember];
       await supabase.from('projects').update({ members: updated }).eq('id', id);
-      setProject((p: any) => ({ ...p, members: updated }));
+      setProject(p => p ? { ...p, members: updated } : p);
     }
 
     await supabase.from('notifications').insert({
@@ -228,12 +289,12 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   );
 
   const isOwner = project.owner_id === user?.id;
-  const tasks: any[] = project.tasks || [];
-  const openRoles: any[] = (project.open_roles || []).filter((r: any) => !r.filled);
-  const members: any[] = project.members || [];
-  const isMember = !!profile && members.some((m: any) => m.handle === profile.handle);
+  const tasks: ProjectTask[] = project.tasks || [];
+  const openRoles: ProjectRole[] = (project.open_roles || []).filter(r => !r.filled);
+  const members: ProjectMember[] = project.members || [];
+  const isMember = !!profile && members.some(m => m.handle === profile.handle);
   const canContribute = isOwner || isMember;
-  const doneCount = tasks.filter((t: any) => t.done).length;
+  const doneCount = tasks.filter(t => t.done).length;
   const progress = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
   const pendingApps = applications.filter(a => a.status === 'pending');
   const reviewedApps = applications.filter(a => a.status !== 'pending');
@@ -242,20 +303,20 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const updateStage = async (next: string) => {
     const supabase = createClient();
     const { error: err } = await supabase.from('projects').update({ stage: next }).eq('id', id);
-    if (!err) setProject((p: any) => ({ ...p, stage: next }));
+    if (!err) setProject(p => p ? { ...p, stage: next } : p);
   };
 
-  const saveTasks = async (newTasks: any[]) => {
+  const saveTasks = async (newTasks: ProjectTask[]) => {
     const supabase = createClient();
     const { error: err } = await supabase.from('projects').update({ tasks: newTasks }).eq('id', id);
-    if (!err) setProject((p: any) => ({ ...p, tasks: newTasks }));
+    if (!err) setProject(p => p ? { ...p, tasks: newTasks } : p);
     return !err;
   };
 
   const toggleTask = async (i: number) => {
     if (!isOwner || !user) return;
     const becoming = !tasks[i].done;
-    const ok = await saveTasks(tasks.map((t: any, ti: number) => ti === i ? { ...t, done: becoming } : t));
+    const ok = await saveTasks(tasks.map((t, ti) => ti === i ? { ...t, done: becoming } : t));
     if (ok && becoming) {
       const supabase = createClient();
       await supabase.from('activities').insert({
@@ -270,7 +331,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   };
 
   const assignTask = async (i: number, handle: string) => {
-    await saveTasks(tasks.map((t: any, ti: number) => ti === i ? { ...t, owner: handle || null } : t));
+    await saveTasks(tasks.map((t, ti) => ti === i ? { ...t, owner: handle || null } : t));
   };
 
   const addTask = async () => {
@@ -302,13 +363,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
 
     // ask teammates to confirm
     const handles: string[] = members
-      .map((m: any) => m.handle)
+      .map(m => m.handle)
       .filter((h: string) => h && h !== profile.handle);
     const recipientIds = new Set<string>();
     if (project.owner_id !== user.id) recipientIds.add(project.owner_id);
     if (handles.length > 0) {
       const { data: mates } = await supabase.from('profiles').select('id').in('handle', handles);
-      (mates || []).forEach((m: any) => { if (m.id !== user.id) recipientIds.add(m.id); });
+      (mates || []).forEach((m: { id: string }) => { if (m.id !== user.id) recipientIds.add(m.id); });
     }
     const rows = Array.from(recipientIds).map((uid: string) => ({
       user_id: uid,
@@ -325,7 +386,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     setLogging(false);
   };
 
-  const confirmContribution = async (c: any) => {
+  const confirmContribution = async (c: ProjectContribution) => {
     if (!user || !profile) return;
     setConfirming(c.id);
     setError('');
@@ -333,7 +394,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     const { error: err } = await supabase.rpc('confirm_contribution', { contribution_id_input: c.id });
     if (err) { setError(err.message); setConfirming(null); return; }
 
-    setContribs(prev => prev.map((x: any) =>
+    setContribs(prev => prev.map(x =>
       x.id === c.id ? { ...x, status: 'confirmed', confirmed_by: user.id } : x));
 
     await supabase.from('notifications').insert({
@@ -350,7 +411,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const deleteContribution = async (cid: string) => {
     const supabase = createClient();
     const { error: err } = await supabase.from('project_contributions').delete().eq('id', cid);
-    if (!err) setContribs(prev => prev.filter((x: any) => x.id !== cid));
+    if (!err) setContribs(prev => prev.filter(x => x.id !== cid));
   };
 
   return (
@@ -448,7 +509,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           <div id="roles">
             <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>WHAT THIS TEAM NEEDS</h2>
             <div className="flex flex-col gap-3">
-              {openRoles.map((role: any) => (
+              {openRoles.map(role => (
                 <div key={role.role} className="rounded-xl border p-4" style={{ background: '#141416', borderColor: '#2A2A30' }}>
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div>
@@ -520,7 +581,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             ) : (
               <div className="flex flex-col gap-3">
                 {pendingApps.map(app => {
-                  const prof: any = Array.isArray(app.profiles) ? app.profiles[0] : app.profiles;
+                  const prof = Array.isArray(app.profiles) ? app.profiles[0] : app.profiles;
+                  const profileSkills = prof?.skills ?? [];
                   const isActing = acting === app.id;
                   return (
                     <div key={app.id} className="rounded-xl border p-4"
@@ -542,9 +604,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                             {prof?.college && <span className="font-mono text-[10px]" style={{ color: '#7A7A8C' }}>· {prof.college}</span>}
                             <span className="ml-auto font-mono text-[10px]" style={{ color: '#3A3A46' }}>{timeAgo(app.created_at)}</span>
                           </div>
-                          {prof?.skills?.length > 0 && (
+                          {profileSkills.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mb-2">
-                              {prof.skills.slice(0, 4).map((s: string) => <Tag key={s} label={s} />)}
+                              {profileSkills.slice(0, 4).map(s => <Tag key={s} label={s} />)}
                             </div>
                           )}
                           <p className="font-body text-xs p-2.5 rounded-lg" style={{ background: '#1C1C20', color: '#E8E8F0' }}>
@@ -576,7 +638,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   <div>
                     <p className="font-mono text-[10px] mb-2 mt-2" style={{ color: '#3A3A46' }}>REVIEWED</p>
                     {reviewedApps.map(app => {
-                      const prof: any = Array.isArray(app.profiles) ? app.profiles[0] : app.profiles;
+                      const prof = Array.isArray(app.profiles) ? app.profiles[0] : app.profiles;
                       return (
                         <div key={app.id} className="flex items-center gap-3 p-3 rounded-xl border mb-2"
                           style={{ background: '#141416', borderColor: '#2A2A30' }}>
@@ -607,7 +669,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           <div>
             <h2 className="font-mono text-xs mb-4" style={{ color: '#7A7A8C' }}>TEAM</h2>
             <div className="flex flex-col gap-2">
-              {members.map((m: any) => (
+              {members.map(m => (
                 <Link key={m.handle} href={`/profile/${m.handle}`}
                   className="card-hover flex items-center gap-3 p-3 rounded-xl border"
                   style={{ background: '#141416', borderColor: '#2A2A30' }}>
@@ -639,7 +701,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               </div>
             )}
             <div className="flex flex-col gap-2">
-              {tasks.map((task: any, i: number) => (
+              {tasks.map((task, i) => (
                 <div key={i} className="flex items-center gap-3 p-3 rounded-xl border" style={{ background: '#141416', borderColor: '#2A2A30' }}>
                   <button onClick={() => toggleTask(i)} disabled={!isOwner} className="flex-shrink-0"
                     style={{ cursor: isOwner ? 'pointer' : 'default' }}>
@@ -656,7 +718,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                       className="h-7 px-2 rounded-lg font-mono text-[10px] outline-none"
                       style={{ background: '#1C1C20', border: '1px solid #2A2A30', color: task.owner ? '#C8F135' : '#7A7A8C' }}>
                       <option value="">Unassigned</option>
-                      {members.map((m: any) => <option key={m.handle} value={m.handle}>@{m.handle}</option>)}
+                      {members.map(m => <option key={m.handle} value={m.handle}>@{m.handle}</option>)}
                     </select>
                   ) : (
                     <span className="font-mono text-[10px]" style={{ color: task.owner ? '#9BB82A' : '#3A3A46' }}>
@@ -729,8 +791,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {contribs.map((c: any) => {
-                  const p: any = Array.isArray(c.profiles) ? c.profiles[0] : c.profiles;
+                {contribs.map(c => {
+                  const p = Array.isArray(c.profiles) ? c.profiles[0] : c.profiles;
                   const mine = c.user_id === user?.id;
                   const confirmed = c.status === 'confirmed';
                   const canConfirm = canContribute && !mine && !confirmed;

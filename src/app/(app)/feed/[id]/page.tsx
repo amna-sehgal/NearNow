@@ -25,12 +25,18 @@ const typeConfig: Record<string, { icon: React.ElementType; label: string; color
   milestone:         { icon: Flag,     label: 'Milestone',               color: '#C8F135' },
 };
 
+interface CommentProfile {
+  name: string;
+  handle: string;
+  avatar: string;
+}
+
 interface Comment {
   id: string;
   content: string;
   created_at: string;
   user_id: string;
-  profiles: { name: string; handle: string; avatar: string; };
+  profiles: CommentProfile | CommentProfile[] | null;
 }
 
 export default function ActivityDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -118,7 +124,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
         schema: 'public',
         table: 'activity_comments',
         filter: `activity_id=eq.${id}`,
-      }, async (payload: { new: any }) => {
+      }, async (payload: { new: { id: string } }) => {
         const { data } = await supabase
           .from('activity_comments')
           .select('*, profiles(name, handle, avatar)')
@@ -133,7 +139,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
         schema: 'public',
         table: 'activity_comments',
         filter: `activity_id=eq.${id}`,
-      }, (payload: { old: any }) => {
+      }, (payload: { old: { id: string } }) => {
         setComments(prev => prev.filter(c => c.id !== payload.old.id));
       })
       .subscribe();
@@ -351,7 +357,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
             <div className="flex flex-col gap-3 mb-4">
               {comments.map(comment => {
                 const isMe = comment.user_id === currentUser?.id;
-                const prof: any = Array.isArray(comment.profiles) ? comment.profiles[0] : comment.profiles;
+                const prof = Array.isArray(comment.profiles) ? comment.profiles[0] : comment.profiles;
                 return (
                   <div key={comment.id}
                     className="flex items-start gap-3 p-3 rounded-xl"

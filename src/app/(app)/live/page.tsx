@@ -31,6 +31,52 @@ const ROLE_SKILLS: Record<string, string[]> = {
   'Data Scientist': ['python', 'tensorflow', 'pandas', 'sql'],
 };
 
+interface LiveProfile {
+  id: string;
+  name: string;
+  handle: string;
+  avatar?: string | null;
+  college?: string | null;
+  skills?: string[] | null;
+  looking_for?: string[] | null;
+}
+
+interface Availability {
+  user_id: string;
+  intent: string;
+  note?: string | null;
+  expires_at: string;
+}
+
+interface LiveMatchBase {
+  id: string;
+  user_a: string;
+  user_b: string;
+  intent: string;
+  status: string;
+  goal?: string | null;
+  next_step?: string | null;
+}
+
+interface LiveMatch extends LiveMatchBase {
+  other: LiveProfile;
+}
+
+interface AvailabilityCandidate extends Availability {
+  profile: LiveProfile;
+  reasons: string[];
+  score: number;
+}
+
+interface BlockRow {
+  blocker_id: string;
+  blocked_id: string;
+}
+
+interface AvailabilityRow extends Availability {
+  profiles?: LiveProfile | LiveProfile[] | null;
+}
+
 function intentLabel(key: string): string {
   const found = INTENTS.find(i => i.key === key);
   return found ? found.label : key;
@@ -42,7 +88,7 @@ function canFill(role: string, skills: string[]): boolean {
 }
 
 // Transparent rule-based matching: returns the reasons, not a mystery percentage
-function explain(me: any, other: any, myIntent: string, theirIntent: string) {
+function explain(me: LiveProfile | null, other: LiveProfile | null, myIntent: string, theirIntent: string) {
   const reasons: string[] = [];
   let score = 0;
   const mySkills: string[] = me?.skills || [];
@@ -79,10 +125,10 @@ function explain(me: any, other: any, myIntent: string, theirIntent: string) {
 export default function LivePage() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
-  const [myProfile, setMyProfile] = useState<any>(null);
-  const [myAvail, setMyAvail] = useState<any>(null);
-  const [pool, setPool] = useState<any[]>([]);
-  const [matches, setMatches] = useState<any[]>([]);
+  const [myProfile, setMyProfile] = useState<LiveProfile | null>(null);
+  const [myAvail, setMyAvail] = useState<Availability | null>(null);
+  const [pool, setPool] = useState<AvailabilityCandidate[]>([]);
+  const [matches, setMatches] = useState<LiveMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
@@ -110,7 +156,7 @@ export default function LivePage() {
       .from('user_blocks').select('blocker_id, blocked_id')
       .or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`);
     const hidden = new Set<string>(
-      (blocks || []).map((b: any) => (b.blocker_id === user.id ? b.blocked_id : b.blocker_id))
+      (blocks || []).map((b: BlockRow) => (b.blocker_id === user.id ? b.blocked_id : b.blocker_id))
     );
 
     const { data: ms } = await supabase
@@ -118,19 +164,20 @@ export default function LivePage() {
       .or(`user_a.eq.${user.id},user_b.eq.${user.id}`)
       .in('status', ['pending', 'accepted'])
       .order('updated_at', { ascending: false });
-    const matchList: any[] = ms || [];
+    const matchList: LiveMatchBase[] = ms || [];
     const otherIds: string[] = Array.from(
-      new Set(matchList.map((m: any) => (m.user_a === user.id ? m.user_b : m.user_a)))
+      new Set(matchList.map(m => (m.user_a === user.id ? m.user_b : m.user_a)))
     );
-    const profMap: Record<string, any> = {};
+    const profMap: Record<string, LiveProfile> = {};
     if (otherIds.length > 0) {
       const { data: others } = await supabase
         .from('profiles').select('id, name, handle, avatar, college').in('id', otherIds);
-      (others || []).forEach((p: any) => { profMap[p.id] = p; });
+      (others || []).forEach((p: LiveProfile) => { profMap[p.id] = p; });
     }
-    setMatches(matchList
-      .map((m: any) => ({ ...m, other: profMap[m.user_a === user.id ? m.user_b : m.user_a] }))
-      .filter((m: any) => m.other && !hidden.has(m.other.id)));
+    const combinedMatches = matchList
+      .map(m => ({ ...m, other: profMap[m.user_a === user.id ? m.user_b : m.user_a] }))
+      .filter((m): m is LiveMatch => Boolean(m.other && !hidden.has(m.other.id)));
+    setMatches(combinedMatches);
 
     if (mine) {
       const { data: rows } = await supabase
@@ -138,14 +185,14 @@ export default function LivePage() {
         .select('*, profiles:user_id(id, name, handle, avatar, college, skills, looking_for)')
         .gt('expires_at', nowIso)
         .neq('user_id', user.id);
-      const list = (rows || [])
-        .map((row: any) => {
+      const list = ((rows || []) as AvailabilityRow[])
+        .map((row: AvailabilityRow) => {
           const p = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-          const { reasons, score } = explain(prof, p, mine.intent, row.intent);
+          const { reasons, score } = explain(prof, p ?? null, mine.intent, row.intent);
           return { ...row, profile: p, reasons, score };
         })
-        .filter((r: any) => r.profile && !hidden.has(r.user_id))
-        .sort((a: any, b: any) => b.score - a.score);
+        .filter((r): r is AvailabilityCandidate => Boolean(r.profile && !hidden.has(r.user_id)))
+        .sort((a, b) => b.score - a.score);
       setPool(list);
     } else {
       setPool([]);
@@ -191,7 +238,7 @@ export default function LivePage() {
     setBusy(null);
   };
 
-  const invite = async (target: any) => {
+  const invite = async (target: AvailabilityCandidate) => {
     if (!userId || !myProfile || !myAvail) return;
     setBusy(target.user_id);
     const supabase = createClient();
@@ -215,7 +262,7 @@ export default function LivePage() {
     setBusy(null);
   };
 
-  const respond = async (m: any, accept: boolean) => {
+  const respond = async (m: LiveMatch, accept: boolean) => {
     if (!userId || !myProfile) return;
     setBusy(m.id);
     const supabase = createClient();
@@ -238,10 +285,10 @@ export default function LivePage() {
     setBusy(null);
   };
 
-  const invites = matches.filter((m: any) => m.status === 'pending' && m.user_b === userId);
-  const convos = matches.filter((m: any) => m.status === 'accepted');
-  const engaged: Record<string, any> = {};
-  matches.forEach((m: any) => { engaged[m.other.id] = m; });
+  const invites = matches.filter(m => m.status === 'pending' && m.user_b === userId);
+  const convos = matches.filter(m => m.status === 'accepted');
+  const engaged: Record<string, LiveMatch> = {};
+  matches.forEach(m => { engaged[m.other.id] = m; });
 
   const minsLeft = myAvail
     ? Math.max(0, Math.round((new Date(myAvail.expires_at).getTime() - now) / 60000))
@@ -332,7 +379,7 @@ export default function LivePage() {
               <div>
                 <h2 className="font-mono text-xs mb-3" style={{ color: '#C8F135' }}>INVITES FOR YOU · {invites.length}</h2>
                 <div className="flex flex-col gap-2">
-                  {invites.map((m: any) => (
+                  {invites.map(m => (
                     <div key={m.id} className="rounded-xl border p-4 flex items-center gap-3 flex-wrap"
                       style={{ background: '#141416', borderColor: 'rgba(200,241,53,0.2)' }}>
                       <Avatar initials={m.other.avatar || m.other.name?.slice(0, 2).toUpperCase() || 'NN'} size="sm" />
@@ -365,7 +412,7 @@ export default function LivePage() {
               <div>
                 <h2 className="font-mono text-xs mb-3" style={{ color: '#7A7A8C' }}>YOUR COLLABORATIONS</h2>
                 <div className="flex flex-col gap-2">
-                  {convos.map((m: any) => (
+                  {convos.map(m => (
                     <Link key={m.id} href={`/chat/${m.id}`}
                       className="card-hover rounded-xl border p-4 flex items-center gap-3"
                       style={{ background: '#141416', borderColor: '#2A2A30' }}>
@@ -396,8 +443,9 @@ export default function LivePage() {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    {pool.map((p: any) => {
+                    {pool.map(p => {
                       const state = engaged[p.user_id];
+                      const profileSkills = p.profile.skills ?? [];
                       return (
                         <div key={p.user_id} className="rounded-2xl border p-4"
                           style={{ background: '#141416', borderColor: p.score >= 60 ? 'rgba(200,241,53,0.2)' : '#2A2A30' }}>
@@ -424,9 +472,9 @@ export default function LivePage() {
                                   ))}
                                 </div>
                               )}
-                              {p.profile.skills?.length > 0 && (
+                              {profileSkills.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-2">
-                                  {p.profile.skills.slice(0, 4).map((s: string) => <Tag key={s} label={s} />)}
+                                  {profileSkills.slice(0, 4).map((s: string) => <Tag key={s} label={s} />)}
                                 </div>
                               )}
                             </div>
