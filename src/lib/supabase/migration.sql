@@ -504,6 +504,9 @@ revoke execute on function public.join_community_with_xp(uuid, uuid) from public
 grant execute on function public.join_community_with_xp(uuid, uuid) to service_role;
 
 
+-- Drop the existing overload before recreating it. PostgreSQL does not allow
+-- CREATE OR REPLACE to remove or change defaults on an existing function.
+drop function if exists public.create_project_with_xp(uuid, text, text, text, text, text[], jsonb, jsonb, text, text, text);
 create or replace function public.create_project_with_xp(
   user_id_input uuid,
   name_input text,
