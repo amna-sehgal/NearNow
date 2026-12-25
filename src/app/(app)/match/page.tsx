@@ -81,7 +81,7 @@ export default function MatchPage() {
     load();
   }, [user]);
 
-  const handleConnect = async (otherId: string, otherName: string, otherHandle: string) => {
+  const handleConnect = async (otherId: string) => {
     if (!user || !profile) return;
     setActing(otherId);
     const supabase = createClient();
@@ -153,7 +153,7 @@ export default function MatchPage() {
     }
     return (
       <button
-        onClick={() => handleConnect(person.id, person.name, person.handle)}
+        onClick={() => handleConnect(person.id)}
         disabled={isActing}
         className="font-display font-medium text-xs px-3 py-1.5 rounded-lg flex-shrink-0 transition-all"
         style={{ background: isActing ? '#9BB82A' : '#C8F135', color: '#0D0D0F' }}

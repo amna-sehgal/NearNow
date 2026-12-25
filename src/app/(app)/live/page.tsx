@@ -85,7 +85,7 @@ export default function LivePage() {
   const [matches, setMatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [now, setNow] = useState<number>(Date.now());
+  const [now, setNow] = useState<number>(() => Date.now());
 
   const [intent, setIntent] = useState('build');
   const [duration, setDuration] = useState(60);
@@ -155,6 +155,8 @@ export default function LivePage() {
   }, []);
 
   useEffect(() => {
+    // The initial load synchronizes component state with the remote session.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     const supabase = createClient();
     const channel = supabase

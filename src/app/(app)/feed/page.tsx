@@ -22,17 +22,21 @@ export default function FeedPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    let isMounted = true;
+    const isMounted = { current: true };
     const load = async () => {
       setLoading(true);
       const data = await fetchActivities({ filter: activeFilter });
-      if (isMounted) {
+      if (isMounted.current) {
         setActivities(data || []);
         setLoading(false);
       }
     };
 
-    fetchActivities();
+    load();
+
+    return () => {
+      isMounted.current = false;
+    };
   }, [activeFilter]);
 
   const filtered = activities.filter(a => {
@@ -44,24 +48,6 @@ export default function FeedPage() {
       a.content?.toLowerCase().includes(q) ||
       a.tags?.some((t: string) => t.toLowerCase().includes(q))
     );
-  });
-
-  const toCard = (a: any) => ({
-    id: a.id,
-    type: a.type,
-    user: {
-      name: a.profiles?.name || 'Builder',
-      handle: a.profiles?.handle || 'user',
-      avatar: a.profiles?.avatar || 'NN',
-      college: a.profiles?.college || '',
-    },
-    content: a.content,
-    meta: a.meta,
-    tags: a.tags || [],
-    xp: a.xp,
-    timestamp: new Date(a.created_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }),
-    isFresh: Date.now() - new Date(a.created_at).getTime() < 1000 * 60 * 30,
-    projectId: a.project_id || undefined,
   });
 
   return (

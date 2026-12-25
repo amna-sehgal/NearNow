@@ -56,11 +56,16 @@ export default function SearchPage() {
         .limit(20),
     ]);
 
-    setResults({
+    const nextResults: Record<string, any[]> = {
       people: people.data || [],
       projects: projects.data || [],
       missions: missions.data || [],
       opportunities: opportunities.data || [],
+    };
+    setResults(nextResults);
+    setTab(currentTab => {
+      if (nextResults[currentTab].length > 0) return currentTab;
+      return TABS.find(candidate => nextResults[candidate.key].length > 0)?.key || currentTab;
     });
     setLoading(false);
   }, []);

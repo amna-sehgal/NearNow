@@ -1,12 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { getCurrentUser } from '@/lib/actions/auth';
 import { LogOut } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 
 export default function Navbar() {
+  const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<{ name?: string; handle?: string; avatar?: string } | null>(null);
 
@@ -58,7 +60,7 @@ export default function Navbar() {
     const supabase = createClient();
     await supabase.auth.signOut();
     setUser(null);
-    window.location.href = '/';
+    router.push('/');
   };
 
   return (

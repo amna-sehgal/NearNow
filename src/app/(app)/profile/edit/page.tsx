@@ -6,6 +6,7 @@ import { ArrowLeft, X, Check } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/lib/supabase/hooks';
+import type { Profile } from '@/lib/supabase/hooks';
 
 const SUGGESTED_SKILLS = ['React', 'Next.js', 'TypeScript', 'Node.js', 'Python', 'MongoDB', 'PostgreSQL', 'Docker', 'Figma', 'TailwindCSS', 'FastAPI', 'Flutter', 'TensorFlow', 'AWS', 'Redis'];
 const SUGGESTED_ROLES = ['Frontend Developer', 'Backend Developer', 'Full Stack Developer', 'UI/UX Designer', 'ML Engineer', 'DevOps Engineer', 'Mobile Developer', 'Data Scientist', 'Product Manager'];
@@ -29,7 +30,13 @@ export default function EditProfilePage() {
 
   useEffect(() => {
     if (profile) {
-      const p: any = profile;
+      const p = profile as Profile & Partial<{
+        contribution: string;
+        building_goal: string;
+        collab_pref: string;
+      }>;
+      // Profile data arrives asynchronously from the session provider.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setForm({
         name: p.name || '', bio: p.bio || '', college: p.college || '', year: p.year || '', location: p.location || '',
         github: p.github || '', linkedin: p.linkedin || '', portfolio: p.portfolio || '',

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchMissions, Mission } from '@/lib/actions/missions';
 import Tag from '@/components/ui/Tag';
-import { Zap, CheckCircle2, Clock, Award, ChevronRight, Loader2 } from 'lucide-react';
+import { Zap, CheckCircle2, Clock, ChevronRight, Loader2 } from 'lucide-react';
 
 const CATEGORIES = ['All', 'Frontend', 'Backend', 'AI / ML', 'DevOps', 'Open Source'];
 

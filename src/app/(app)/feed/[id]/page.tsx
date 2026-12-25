@@ -47,6 +47,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentInput, setCommentInput] = useState('');
   const [posting, setPosting] = useState(false);
+  const [renderedAt] = useState(() => Date.now());
   const { profile: currentProfile, user: currentUser } = useProfile();
   const [activityOwnerId, setActivityOwnerId] = useState<string | null>(null);
 
@@ -60,13 +61,6 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
         const supabase = createClient();
 
         const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: prof } = await supabase
-            .from('profiles')
-            .select('name, handle, avatar')
-            .eq('id', user.id)
-            .single();
-        }
 
         const item = await fetchActivityById(id);
         if (!item) { if (isMounted) setNotFoundState(true); return; }
@@ -219,7 +213,7 @@ export default function ActivityDetail({ params }: { params: Promise<{ id: strin
   };
 
   const timeAgo = (ts: string) => {
-    const diff = Date.now() - new Date(ts).getTime();
+    const diff = renderedAt - new Date(ts).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'just now';
     if (mins < 60) return `${mins}m ago`;

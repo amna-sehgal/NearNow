@@ -19,6 +19,7 @@ const TYPE_CONFIG: Record<string, { icon: React.ElementType; color: string; bg: 
 export default function NotificationsPage() {
     const { user } = useProfile();
     const [notifications, setNotifications] = useState<any[]>([]);
+    const [renderedAt] = useState(() => Date.now());
     const [loading, setLoading] = useState(true);
     const [acting, setActing] = useState<string | null>(null);
 
@@ -161,7 +162,7 @@ export default function NotificationsPage() {
     const unreadCount = notifications.filter(n => !n.read).length;
 
     const timeAgo = (ts: string) => {
-        const diff = Date.now() - new Date(ts).getTime();
+        const diff = renderedAt - new Date(ts).getTime();
         const mins = Math.floor(diff / 60000);
         if (mins < 1) return 'just now';
         if (mins < 60) return `${mins}m ago`;

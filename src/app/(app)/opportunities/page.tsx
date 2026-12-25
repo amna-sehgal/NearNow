@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchOpportunities, Opportunity } from '@/lib/actions/opportunities';
 import Tag from '@/components/ui/Tag';
-import { Compass, Search, Calendar, MapPin, ExternalLink, ChevronRight, Loader2 } from 'lucide-react';
+import { Compass, Search, Calendar, MapPin, ChevronRight, Loader2 } from 'lucide-react';
 
 const TYPES = ['All', 'Hackathon', 'Grant', 'Bounty', 'Internship', 'Fellowship'];
 

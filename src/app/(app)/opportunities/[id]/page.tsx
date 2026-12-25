@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fetchOpportunityById, Opportunity } from '@/lib/actions/opportunities';
 import Tag from '@/components/ui/Tag';
-import { ArrowLeft, Compass, Calendar, MapPin, ExternalLink, Loader2 } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, ExternalLink, Loader2 } from 'lucide-react';
 
 export default function OpportunityDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
