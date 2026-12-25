@@ -10,6 +10,9 @@ alter table public.profiles add column if not exists xp integer default 0;
 alter table public.profiles add column if not exists xp_to_next integer default 1000;
 alter table public.profiles add column if not exists skills text[] default '{}';
 alter table public.profiles add column if not exists looking_for text[] default '{}';
+alter table public.profiles add column if not exists contribution text;
+alter table public.profiles add column if not exists building_goal text;
+alter table public.profiles add column if not exists collab_pref text;
 alter table public.profiles add column if not exists github text;
 alter table public.profiles add column if not exists linkedin text;
 alter table public.profiles add column if not exists portfolio text;
@@ -35,7 +38,7 @@ begin
 end $$;
 
 revoke update on public.profiles from authenticated, anon, public;
-grant update (name, handle, avatar, college, year, location, bio, skills, looking_for, github, linkedin, portfolio, updated_at)
+grant update (name, handle, avatar, college, year, location, bio, skills, looking_for, contribution, building_goal, collab_pref, github, linkedin, portfolio, updated_at)
   on public.profiles to authenticated;
 
 -- 2. ENSURE ACTIVITIES TABLE & POLICIES EXIST
@@ -654,3 +657,19 @@ create index if not exists idx_xp_logs_user_id on public.xp_logs(user_id);
 create index if not exists idx_xp_logs_source_key on public.xp_logs(source_key);
 create index if not exists idx_profiles_college on public.profiles(college);
 create index if not exists idx_projects_college on public.projects(college);
+
+-- 18. REALTIME PUBLICATION FOR LIVE COLLABORATION
+do $$
+declare
+  table_name text;
+begin
+  foreach table_name in array array['availability', 'live_matches', 'messages'] loop
+    if to_regclass(format('public.%I', table_name)) is not null then
+      begin
+        execute format('alter publication supabase_realtime add table public.%I', table_name);
+      exception when duplicate_object then
+        null;
+      end;
+    end;
+  end loop;
+end $$;

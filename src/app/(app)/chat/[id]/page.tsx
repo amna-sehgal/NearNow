@@ -3,6 +3,12 @@ import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import {
+  blockLiveParticipant,
+  reportLiveParticipant,
+  setLiveMatchOutcome,
+  updateLiveMatchContext,
+} from '@/lib/actions/live';
 import Avatar from '@/components/ui/Avatar';
 import { ArrowLeft, Send, ShieldAlert, Loader2 } from 'lucide-react';
 
@@ -116,7 +122,11 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
         })
       .subscribe();
 
-    return () => { active = false; supabase.removeChannel(channel); };
+    // Keep the shared context current if a client misses a realtime UPDATE
+    // while reconnecting. Messages still use the realtime channel exclusively.
+    const refreshTimer = setInterval(() => { load(); }, 5000);
+
+    return () => { active = false; supabase.removeChannel(channel); clearInterval(refreshTimer); };
   }, [id, router]);
 
   useEffect(() => {
@@ -158,44 +168,30 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
 
   const saveContext = async () => {
     setSaving(true);
-    const supabase = createClient();
-    await supabase.from('live_matches').update({
-      goal: goal.trim() || null,
-      agreed_role: role.trim() || null,
-      next_step: nextStep.trim() || null,
-      updated_at: new Date().toISOString(),
-    }).eq('id', id);
+    await updateLiveMatchContext(id, { goal, agreedRole: role, nextStep });
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   };
 
   const setOutcome = async (key: string) => {
-    const supabase = createClient();
-    const patch: { outcome: string; updated_at: string; status?: string } = { outcome: key, updated_at: new Date().toISOString() };
-    if (key === 'dropped') patch.status = 'ended';
-    await supabase.from('live_matches').update(patch).eq('id', id);
+    if (key !== 'completed' && key !== 'continuing' && key !== 'dropped') return;
+    await setLiveMatchOutcome(id, key);
   };
 
   const blockUser = async () => {
     if (!userId || !other) return;
-    const supabase = createClient();
-    await supabase.from('user_blocks').insert({ blocker_id: userId, blocked_id: other.id });
-    await supabase.from('live_matches').update({ status: 'ended', updated_at: new Date().toISOString() }).eq('id', id);
-    router.push('/live');
+    const result = await blockLiveParticipant(id);
+    if (result.success) router.push('/live');
   };
 
   const submitReport = async () => {
     if (!userId || !other || !reportReason.trim()) return;
-    const supabase = createClient();
-    await supabase.from('reports').insert({
-      reporter_id: userId,
-      reported_id: other.id,
-      match_id: id,
-      reason: reportReason.trim(),
-    });
-    setReportDone(true);
-    setReportReason('');
+    const result = await reportLiveParticipant(id, reportReason);
+    if (result.success) {
+      setReportDone(true);
+      setReportReason('');
+    }
   };
 
   if (loading) return (
