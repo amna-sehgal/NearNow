@@ -3,17 +3,28 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchOpportunities, Opportunity } from '@/lib/actions/opportunities';
+import { STATIC_OPPORTUNITIES } from '@/lib/mock-content';
 import Tag from '@/components/ui/Tag';
 import { Compass, Search, Calendar, MapPin, ChevronRight, Loader2 } from 'lucide-react';
 
 const TYPES = ['All', 'Hackathon', 'Grant', 'Bounty', 'Internship', 'Fellowship'];
 
+function localOpportunities(type: string, search: string): Opportunity[] {
+  const query = search.trim().toLowerCase();
+  return STATIC_OPPORTUNITIES.filter(opportunity => {
+    const matchesType = type === 'All' || opportunity.type === type;
+    const matchesSearch = !query || [opportunity.title, opportunity.companyOrOrg, opportunity.description]
+      .some(value => value.toLowerCase().includes(query));
+    return matchesType && matchesSearch;
+  }).map(opportunity => ({ ...opportunity }));
+}
+
 export default function OpportunitiesPage() {
   const [activeType, setActiveType] = useState('All');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [opportunities, setOpportunities] = useState<Opportunity[]>(() => localOpportunities('All', ''));
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -25,10 +36,11 @@ export default function OpportunitiesPage() {
   useEffect(() => {
     let isMounted = true;
     async function load() {
-      setLoading(true);
+      setOpportunities(localOpportunities(activeType, debouncedSearch));
+      setLoading(false);
       try {
         const data = await fetchOpportunities({ type: activeType, search: debouncedSearch });
-        if (isMounted) setOpportunities(data);
+        if (isMounted && data.length > 0) setOpportunities(data);
       } catch (err) {
         console.error('[OpportunitiesPage Error]:', err);
       } finally {
