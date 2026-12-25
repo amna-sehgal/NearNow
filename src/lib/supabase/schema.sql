@@ -152,9 +152,9 @@ create table if not exists public.user_missions (
 -- Enable RLS for user_missions
 alter table public.user_missions enable row level security;
 
-create policy "User missions are viewable by everyone"
+create policy "Users can view their own missions"
   on public.user_missions for select
-  using (true);
+  using (auth.uid() = user_id);
 
 -- Note: No INSERT/UPDATE/DELETE policies defined for user_missions for authenticated/anon. Insertions are performed exclusively via SECURITY DEFINER complete_mission_with_xp RPC.
 
@@ -271,8 +271,8 @@ create table if not exists public.xp_logs (
 
 alter table public.xp_logs enable row level security;
 
-create policy "XP logs are viewable by everyone"
-  on public.xp_logs for select using (true);
+create policy "Users can view their own XP logs"
+  on public.xp_logs for select using (auth.uid() = user_id);
 
 -- Drop deprecated unconstrained increment_user_xp function if it exists
 drop function if exists public.increment_user_xp(uuid, integer);

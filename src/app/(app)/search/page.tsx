@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { safeExternalUrl, sanitizeSearchTerm } from '@/lib/supabase/security';
 import Link from 'next/link';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
@@ -86,7 +87,12 @@ export default function SearchPage() {
     setLoading(true);
     setSearched(true);
     const supabase = createClient();
-    const term = q.trim().toLowerCase();
+    const term = sanitizeSearchTerm(q).toLowerCase();
+    if (!term) {
+      setResults({ people: [], projects: [], missions: [], opportunities: [] });
+      setLoading(false);
+      return;
+    }
 
     const [people, projects, missions, opportunities] = await Promise.all([
       supabase
@@ -337,8 +343,8 @@ export default function SearchPage() {
                   <div className="flex items-center gap-3 flex-wrap">
                     {opp.deadline && <span className="font-mono text-[10px]" style={{ color: '#3A3A46' }}>Deadline: {opp.deadline}</span>}
                     {opp.stipend_or_prize && <span className="font-mono text-[10px]" style={{ color: '#C8F135' }}>{opp.stipend_or_prize}</span>}
-                    {opp.apply_url && (
-                      <a href={opp.apply_url} target="_blank" rel="noreferrer"
+                    {safeExternalUrl(opp.apply_url) && (
+                      <a href={safeExternalUrl(opp.apply_url) || '#'} target="_blank" rel="noreferrer"
                         className="font-mono text-[10px] transition-colors"
                         style={{ color: '#7A7A8C' }}
                         onMouseEnter={e => { e.currentTarget.style.color = '#C8F135'; }}

@@ -3,6 +3,7 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/lib/supabase/hooks';
+import { safeExternalUrl } from '@/lib/supabase/security';
 import type { Profile } from '@/lib/supabase/hooks';
 import { fetchUserBadges, fetchXpHistory, BadgeItem, XpLogItem } from '@/lib/actions/reputation';
 import type { Activity } from '@/lib/data';
@@ -98,8 +99,7 @@ interface ConnectionRow {
 }
 
 function safeUrl(u: string) {
-  const t = u.trim();
-  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  return safeExternalUrl(u) || '#';
 }
 
 export default function ProfilePage({ params }: { params: Promise<{ handle: string }> }) {

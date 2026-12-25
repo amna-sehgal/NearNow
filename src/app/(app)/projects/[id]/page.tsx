@@ -3,6 +3,7 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useProfile } from '@/lib/supabase/hooks';
+import { safeExternalUrl } from '@/lib/supabase/security';
 import Avatar from '@/components/ui/Avatar';
 import Tag from '@/components/ui/Tag';
 import { STAGES, STAGE_LABEL, COMMIT_LABEL } from '@/lib/project-meta';
@@ -100,8 +101,7 @@ function timeAgo(ts: string) {
 }
 
 function safeUrl(u: string) {
-  const t = u.trim();
-  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  return safeExternalUrl(u) || '#';
 }
 
 export default function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {

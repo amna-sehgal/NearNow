@@ -174,9 +174,9 @@ alter table public.user_missions enable row level security;
 
 do $$
 begin
-  if not exists (select 1 from pg_policies where tablename = 'user_missions' and policyname = 'User missions are viewable by everyone') then
-    create policy "User missions are viewable by everyone" on public.user_missions for select using (true);
-  end if;
+  drop policy if exists "User missions are viewable by everyone" on public.user_missions;
+  drop policy if exists "Users can view their own missions" on public.user_missions;
+  create policy "Users can view their own missions" on public.user_missions for select using (auth.uid() = user_id);
   drop policy if exists "Authenticated users can log user missions" on public.user_missions;
 end $$;
 
@@ -338,9 +338,9 @@ alter table public.xp_logs enable row level security;
 
 do $$
 begin
-  if not exists (select 1 from pg_policies where tablename = 'xp_logs' and policyname = 'XP logs are viewable by everyone') then
-    create policy "XP logs are viewable by everyone" on public.xp_logs for select using (true);
-  end if;
+  drop policy if exists "XP logs are viewable by everyone" on public.xp_logs;
+  drop policy if exists "Users can view their own XP logs" on public.xp_logs;
+  create policy "Users can view their own XP logs" on public.xp_logs for select using (auth.uid() = user_id);
   drop policy if exists "Authenticated users can log XP" on public.xp_logs;
 end $$;
 
